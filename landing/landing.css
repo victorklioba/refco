@@ -1,0 +1,6 @@
+/* Landing-specific additions on top of the site's UIkit theme */
+html{scroll-behavior:smooth}
+[id]{scroll-margin-top:110px}
+.lp-stat{padding:24px 12px}
+.lp-stat__num{font-size:2.6rem;font-weight:700;line-height:1.1}
+.lp-stat__label{margin-top:6px;font-size:.95rem}
