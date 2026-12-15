@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""SEO / social / AI-search layer for the REFCO UA static site.
+
+Idempotent: run it again any time (after a rebuild, new pages, or a domain change).
+To move to a custom domain: put the new address into config.json "base_url",
+add the old one to "legacy_base_urls", create CNAME, then run:
+
+    python3 tools/seo/apply_seo.py
+
+What it does for every *.html page:
+  - normalises <title> (no "REFCO Manufacturing Ltd."), writes meta description,
+    absolute canonical, Open Graph + Twitter Card, JSON-LD (Organization/LocalBusiness,
+    WebSite, Product, BreadcrumbList, FAQPage) inside <!--seo-->...<!--/seo-->;
+  - fills empty alt on product images;
+  - rewrites legacy base URLs to base_url.
+It also regenerates sitemap.xml, robots.txt, llms.txt, 404.html, favicon/site.webmanifest.
+"""
+import datetime
+import html
+import json
+import os
+import re
+import sys
+from urllib.parse import quote, urljoin
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+CFG = json.load(open(os.path.join(os.path.dirname(__file__), 'config.json'), encoding='utf-8'))
+BASE = CFG['base_url'].rstrip('/') + '/'
+SITE = CFG['site_name']
+SUFFIX = ' | ' + SITE
+EXCLUDE_DIRS = {'.git', 'tools', 'node_modules'}
+SKIP_FILES = {'404.html'}
+TODAY = datetime.date.today().isoformat()
+
+BIZ_DESC = ("Авторизований преміум-дистриб'ютор REFCO в Україні: швейцарські інструменти "
+            "та компоненти для холодильної техніки, кондиціювання й теплових насосів (HVAC/R).")
+CONTACT_TAIL = (f"Офіційний дистриб'ютор REFCO в Україні {CFG['legal_name']}, "
+                f"{CFG['city']}, {CFG['phone_display']}.")
+
+LISTING_DESC = {
+    'news.html': 'Новини REFCO: нові інструменти для HVAC/R, виставки, нагороди й події компанії. ' + CONTACT_TAIL,
+    'blog.html': 'Блог REFCO: практичні поради для монтажників холодильної техніки й кондиціонерів, оновлення ПЗ та новинки. ' + CONTACT_TAIL,
+    'events.html': 'Виставки та події REFCO: Chillventa, ISH, AHR Expo, Mostra Convegno та інші, де можна побачити новинки REFCO наживо.',
+    'downloads.html': 'Каталоги, інструкції з експлуатації, листівки й технічна документація REFCO для завантаження. ' + CONTACT_TAIL,
+}
+
+FAQ = [
+    ("Де купити інструменти REFCO в Україні?",
+     f"Офіційно продукцію REFCO в Україні постачає {CFG['legal_name']}, авторизований "
+     f"преміум-дистриб'ютор REFCO. Офіс: м. {CFG['city']}, {CFG['street']}. "
+     f"Телефон: {CFG['phone_display']}."),
+    ("Чи є КЛІМАТ ЕКО ПРИЛАД офіційним дистриб'ютором REFCO?",
+     "Так. REFCO Manufacturing Ltd. (Гітцкірх, Швейцарія) видала ТОВ «КЛІМАТ ЕКО ПРИЛАД» "
+     "сертифікат авторизованого преміум-дистриб'ютора повного асортименту REFCO в Україні "
+     "на 2027 рік. Сертифікат опубліковано на цій сторінці."),
+    ("Хто виробляє інструменти REFCO?",
+     "REFCO Manufacturing Ltd., швейцарська компанія з Гітцкірха, що з 1972 року виробляє "
+     "інструменти та компоненти для HVAC/R. З 1996 року REFCO входить до WIKA Group."),
+    ("Як замовити товар REFCO або отримати консультацію?",
+     f"Зателефонуйте за номером {CFG['phone_display']}. На сторінці кожного товару є кнопка "
+     "«Зв'язатися щодо замовлення»: назвіть модель і артикул, і ми підкажемо наявність та умови."),
+    ("Де знайти інструкції, технічні дані й каталоги REFCO?",
+     "Технічні дані та документи є на сторінці кожного товару, а каталоги, інструкції "
+     "й листівки зібрано в розділі «Завантаження»."),
+]
+
+
+def esc(s):
+    return html.escape(s, quote=False).replace('"', "&quot;")
+
+
+def text(fragment):
+    t = re.sub(r'<script.*?</script>|<style.*?</style>|<svg.*?</svg>', ' ', fragment, flags=re.S)
+    t = re.sub(r'<[^>]+>', ' ', t)
+    return re.sub(r'\s+', ' ', html.unescape(t)).strip()
+
+
+def trim(s, n):
+    s = s.strip()
+    if len(s) <= n:
+        return s
+    cut = s[:n - 1].rsplit(' ', 1)[0].rstrip(',;:.-')
+    return cut + '…'
+
+
+def url_for(rel):
+    rel = rel.replace(os.sep, '/')
+    if rel == 'index.html':
+        return BASE
+    if rel.endswith('/index.html'):
+        rel = rel[:-len('index.html')]
+    return BASE + quote(rel, safe='/~-_.')
+
+
+def abs_url(href, page_rel):
+    if href.startswith('http'):
+        return href
+    page_url = BASE + quote(page_rel.replace(os.sep, '/'), safe='/~-_.')
+    u = urljoin(page_url, href)
+    return u[:-len('index.html')] if u.endswith('/index.html') else u
+
+
+def strip_brand(t):
+    t = html.unescape(t).strip()
+    for pat in [r'\s*\|\s*REFCO Manufacturing Ltd\.?$', r'^REFCO Manufacturing Ltd\.?\s*\|\s*',
+                r'\s*\|\s*ТОВ «КЛІМАТ ЕКО ПРИЛАД»$', re.escape(SUFFIX) + '$',
+                r'\s*[|I]\s*REFCO$', r':\s*купити в Україні$']:
+        t = re.sub(pat, '', t).strip()
+    return '' if t in ('REFCO Manufacturing Ltd.', 'REFCO Manufacturing Ltd', 'REFCO') else t
+
+
+def ld(obj):
+    s = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+    return f'<script type="application/ld+json">{s}</script>'
+
+
+ORG_ID = BASE + '#organization'
+GENERIC_CATS = set()  # category names used by 2+ categories, filled in main()
+
+
+def business():
+    d = {
+        '@context': 'https://schema.org', '@type': 'LocalBusiness', '@id': ORG_ID,
+        'name': CFG['legal_name'], 'legalName': CFG['legal_name_full'],
+        'alternateName': CFG['alt_names'], 'description': BIZ_DESC, 'url': BASE,
+        'logo': BASE + 'build/images/logo.798d0593.svg', 'image': BASE + CFG['default_image'],
+        'telephone': CFG['phone'],
+        'address': {'@type': 'PostalAddress', 'streetAddress': CFG['street'],
+                    'addressLocality': CFG['city'], 'addressCountry': CFG['country']},
+        'areaServed': {'@type': 'Country', 'name': 'Україна'},
+        'brand': {'@type': 'Brand', 'name': 'REFCO'},
+        'knowsAbout': ['HVAC/R', 'інструменти для холодильної техніки', 'манометричні колектори',
+                       'вакуумні насоси', 'заправні ваги', 'течошукачі', 'конденсатні насоси'],
+    }
+    if CFG.get('same_as'):
+        d['sameAs'] = CFG['same_as']
+    return d
+
+
+def breadcrumbs(s, rel, cur_name):
+    m = re.search(r'<ul class="uk-breadcrumb[^"]*">(.*?)</ul>', s, re.S)
+    if not m:
+        return None
+    items = []
+    for li in re.findall(r'<li[^>]*>(.*?)</li>', m.group(1), re.S):
+        a = re.search(r'href="([^"]+)"', li)
+        name = text(li)
+        if not name:
+            continue
+        items.append((name, abs_url(a.group(1), rel) if a else url_for(rel)))
+    if len(items) < 2:
+        return None
+    items.insert(0, ('Головна', BASE))
+    return {'@context': 'https://schema.org', '@type': 'BreadcrumbList',
+            'itemListElement': [{'@type': 'ListItem', 'position': i + 1, 'name': n, 'item': u}
+                                for i, (n, u) in enumerate(items)]}
+
+
+def meta_val(s, attr, key):
+    m = (re.search(rf'<meta\s+content="([^"]*)"\s+{attr}="{re.escape(key)}"\s*/?>', s, re.S) or
+         re.search(rf'<meta\s+{attr}="{re.escape(key)}"\s+content="([^"]*)"\s*/?>', s, re.S))
+    return html.unescape(m.group(1)).strip() if m else ''
+
+
+def rebase(u):
+    for old in CFG.get('legacy_base_urls', []) + [BASE]:
+        old = old.rstrip('/') + '/'
+        if u.startswith(old):
+            return BASE + u[len(old):]
+    return u
+
+
+def classify(rel):
+    r = rel.replace(os.sep, '/')
+    if r.startswith('products/') and '~p' in r:
+        return 'product'
+    if r.startswith('products/') and ('~c' in r or r.endswith('index.html')):
+        return 'category'
+    if r.startswith(('news/', 'blogs/')):
+        return 'article'
+    return r
+
+
+def fill_alts(s, kind, model, name):
+    def card(m):
+        art = m.group(0)
+        h = re.search(r'<h[2-4][^>]*>(.*?)</h[2-4]>', art, re.S)
+        label = text(h.group(1)) if h else ''
+        sub = re.search(r'</h[2-4]>\s*(?:<[^>]+>\s*)*([^<]{8,})<', art)
+        if sub and label and len(label) < 30:
+            label = f'{label} - {text(sub.group(1))}'
+        if not label:
+            return art
+        return re.sub(r'<img alt="" (?!class="uk-cover")', f'<img alt="{esc(trim(label, 120))}" ', art)
+    s = re.sub(r'<article\b.*?</article>', card, s, flags=re.S)
+    if kind == 'product' and model:
+        start = s.find('tm-product-detail')
+        end = s.find('<h2', start)
+        if start > 0 and end > start:
+            label = esc(trim(f'{model} - {name}' if name else model, 120))
+            seg = re.sub(r'<img alt="" (?!<img|class="uk-cover"|[^>]*90_Hazard_Symbols)',
+                         f'<img alt="{label}" ', s[start:end])
+            s = s[:start] + seg + s[end:]
+    return s
+
+
+def process(rel, generic_descs, data):
+    path = os.path.join(ROOT, rel)
+    s = open(path, encoding='utf-8').read()
+    orig = s
+    for old in CFG.get('legacy_base_urls', []):
+        old = old.rstrip('/') + '/'
+        if old != BASE:
+            s = s.replace(old, BASE)
+    head_end = s.find('</head>')
+    if head_end < 0 or '<title>' not in s[:head_end]:
+        return None
+    kind = classify(rel)
+    head = s[:head_end]
+    body = s[head_end:]
+
+    title_raw = re.search(r'<title>(.*?)</title>', head, re.S).group(1)
+    old_desc = meta_val(head, 'name', 'description')
+    old_ogt = meta_val(head, 'property', 'og:title')
+    old_img = meta_val(head, 'property', 'og:image')
+    h1m = re.search(r'<h1[^>]*>(.*?)</h1>', body, re.S)
+    h1 = text(h1m.group(1)) if h1m else ''
+    base_t = strip_brand(title_raw) or h1
+
+    model = name = art = ''
+    if kind == 'product':
+        model = h1 or base_t
+        pm = re.search(r'<h1[^>]*>.*?</h1>\s*<div><span class="uk-text-semibold">([^<]*)</span></div>\s*<div>.*?</div>\s*<div>(.*?)</div>', body, re.S)
+        if pm:
+            art = text(pm.group(1))
+            name = text(pm.group(2))
+        if not name:
+            lm = re.search(r'uk-container-xsmall"><div><p>(.*?)</p>', body, re.S)
+            name = trim(text(lm.group(1)), 160) if lm else ''
+        title = f'{model} - {trim(name, 58)}' if name and name != model else model
+        desc = f'{model}' + (f' (арт. {art})' if art else '') + (f': {name}.' if name else '.')
+        desc = trim(desc + ' Оригінальний інструмент REFCO (Швейцарія). ' + CONTACT_TAIL, 300)
+        page_title = title + SUFFIX
+        og_title = title
+    elif rel == 'index.html':
+        page_title = "REFCO Україна: офіційний дистриб'ютор швейцарських інструментів HVAC/R"
+        og_title = page_title
+        desc = ("Оригінальні інструменти REFCO (Швейцарія) для холодильної техніки, кондиціювання "
+                "й теплових насосів: манометричні колектори, вакуумні насоси, заправні ваги, "
+                "течошукачі, конденсатні насоси. " + CONTACT_TAIL)
+    elif rel == 'kontakty.html':
+        page_title = "Контакти: офіційний дистриб'ютор REFCO у Львові" + SUFFIX
+        og_title = "Контакти офіційного дистриб'ютора REFCO в Україні"
+        desc = (f"{CFG['legal_name']}: авторизований преміум-дистриб'ютор REFCO в Україні. "
+                f"м. {CFG['city']}, {CFG['street']}, тел. {CFG['phone_display']}. Консультації й замовлення.")
+    elif rel.replace(os.sep, '/') == 'landing/index.html':
+        page_title = html.unescape(title_raw).strip()
+        og_title = strip_brand(page_title) or page_title
+        desc = old_desc
+    elif kind == 'category':
+        cat = h1 or base_t
+        if rel.replace(os.sep, '/') == 'products/index.html':
+            page_title = 'Каталог продукції REFCO' + SUFFIX
+            og_title = 'Каталог продукції REFCO'
+            lead = 'Повний каталог інструментів і компонентів REFCO для HVAC/R.'
+        else:
+            bcx = breadcrumbs(body, rel, cat)
+            names = [i['name'] for i in bcx['itemListElement']] if bcx else []
+            if len(names) >= 4 and cat in GENERIC_CATS:
+                cat = f'{cat}: {names[-2]}'
+            page_title = f'{cat}: купити в Україні' + SUFFIX
+            og_title = f'{cat} REFCO'
+            lead = old_desc.split(' Офіційний дистриб')[0] if old_desc and old_desc not in generic_descs else ''
+            if lead.startswith(f'{h1}: інструменти та компоненти REFCO'):
+                lead = ''
+            if not lead:
+                lead = f'{cat}: інструменти та компоненти REFCO для HVAC/R.'
+        desc = trim(lead, 170) + ' ' + CONTACT_TAIL
+    else:
+        page_title = (base_t or h1 or SITE) + SUFFIX
+        og_title = base_t or h1 or SITE
+        if rel in LISTING_DESC:
+            desc = LISTING_DESC[rel]
+        elif old_desc and old_desc not in generic_descs:
+            desc = old_desc
+        else:
+            main = body[body.find('<main'):body.find('</main>')] if '<main' in body else ''
+            ps = [text(p) for p in re.findall(r'<p[^>]*>(.*?)</p>', main, re.S)]
+            ps = [p for p in ps if len(p) >= 60 and 'Читати далі' not in p and not p.startswith('Новини ')]
+            desc = ps[0] if ps else f'{og_title}. {CONTACT_TAIL}'
+    desc = trim(desc, 300)
+
+    url = url_for(rel)
+    img = rebase(old_img) if old_img.startswith('http') else (abs_url(old_img, rel) if old_img else '')
+    default_img = not img or img == BASE + CFG['default_image']
+    if default_img:
+        img = BASE + CFG['default_image']
+    og_type = 'product' if kind == 'product' else 'article' if kind == 'article' else 'website'
+
+    tags = [
+        f'<meta content="{esc(desc)}" name="description"/>',
+        f'<link href="{esc(url)}" rel="canonical"/>',
+        f'<meta content="{esc(SITE)}" property="og:site_name"/>',
+        '<meta content="uk_UA" property="og:locale"/>',
+        f'<meta content="{og_type}" property="og:type"/>',
+        f'<meta content="{esc(og_title)}" property="og:title"/>',
+        f'<meta content="{esc(trim(desc, 200))}" property="og:description"/>',
+        f'<meta content="{esc(url)}" property="og:url"/>',
+        f'<meta content="{esc(img)}" property="og:image"/>',
+    ]
+    if default_img:
+        w, h = CFG['default_image_size']
+        tags += [f'<meta content="{w}" property="og:image:width"/>',
+                 f'<meta content="{h}" property="og:image:height"/>']
+    tags += [f'<meta content="{esc(og_title)}" property="og:image:alt"/>',
+             '<meta content="summary_large_image" name="twitter:card"/>',
+             f'<meta content="{esc(og_title)}" name="twitter:title"/>',
+             f'<meta content="{esc(trim(desc, 200))}" name="twitter:description"/>',
+             f'<meta content="{esc(img)}" name="twitter:image"/>']
+
+    lds = []
+    if rel in ('index.html', 'kontakty.html') or rel.replace(os.sep, '/') == 'landing/index.html':
+        lds.append(business())
+    if rel == 'index.html':
+        lds.append({'@context': 'https://schema.org', '@type': 'WebSite', '@id': BASE + '#website',
+                    'url': BASE, 'name': SITE, 'inLanguage': 'uk', 'publisher': {'@id': ORG_ID}})
+    if rel == 'kontakty.html':
+        lds.append({'@context': 'https://schema.org', '@type': 'FAQPage',
+                    'mainEntity': [{'@type': 'Question', 'name': q,
+                                    'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in FAQ]})
+    if kind == 'product':
+        p = {'@context': 'https://schema.org', '@type': 'Product', 'name': f'{model} {name}'.strip(),
+             'model': model, 'description': name or model, 'url': url,
+             'brand': {'@type': 'Brand', 'name': 'REFCO'},
+             'manufacturer': {'@type': 'Organization', 'name': 'REFCO Manufacturing Ltd.'}}
+        if art:
+            p['sku'] = art
+            p['mpn'] = art
+        if not default_img:
+            p['image'] = img
+        bc = breadcrumbs(body, rel, model)
+        if bc and len(bc['itemListElement']) > 3:
+            p['category'] = ' > '.join(i['name'] for i in bc['itemListElement'][2:-1])
+        lds.append(p)
+    bc = breadcrumbs(body, rel, h1)
+    if bc:
+        lds.append(bc)
+    if kind == 'article':
+        lds.append({'@context': 'https://schema.org', '@type': 'Article', 'headline': trim(h1 or og_title, 110),
+                    'description': trim(desc, 200), 'image': img, 'url': url, 'inLanguage': 'uk',
+                    'publisher': {'@id': ORG_ID}, 'author': {'@type': 'Organization', 'name': 'REFCO'}})
+
+    block = '<!--seo-->' + ''.join(tags) + ''.join(ld(x) for x in lds) + '<!--/seo-->'
+
+    head = re.sub(r'<!--seo-->.*?<!--/seo-->', '', head, flags=re.S)
+    head = re.sub(r'<meta\s+(?:content="[^"]*"\s+)?(?:name|property)="(?:description|og:[a-z:_]+|twitter:[a-z:_]+)"(?:\s+content="[^"]*")?\s*/?>', '', head, flags=re.S)
+    head = re.sub(r'<link\s+(?:href="[^"]*"\s+)?rel="canonical"(?:\s+href="[^"]*")?\s*/?>', '', head)
+    head = re.sub(r'<title>.*?</title>', lambda _: f'<title>{esc(page_title)}</title>' + block, head, count=1, flags=re.S)
+
+    if rel == 'kontakty.html':
+        body = add_faq(body)
+    body = fill_alts(body, kind, model, name)
+    s = head + body
+    if s != orig:
+        open(path, 'w', encoding='utf-8').write(s)
+    data.append({'rel': rel, 'url': url, 'kind': kind, 'title': og_title, 'desc': desc,
+                 'h1': h1, 'depth': len(bc['itemListElement']) if bc else 0})
+    return s != orig
+
+
+def add_faq(body):
+    body = re.sub(r'<!--faq-->.*?<!--/faq-->', '', body, flags=re.S)
+    items = ''.join(f'<li><a class="uk-accordion-title" href="#">{esc(q)}</a>'
+                    f'<div class="uk-accordion-content"><p>{esc(a)}</p></div></li>' for q, a in FAQ)
+    sec = ('<!--faq--><div class="uk-section"><div class="uk-container uk-container-small">'
+           '<h2>Поширені запитання</h2><div class="tm-divider uk-margin-medium-bottom"></div>'
+           f'<ul data-uk-accordion="multiple: true">{items}</ul></div></div><!--/faq-->')
+    return body.replace('</main>', sec + '</main>', 1)
+
+
+def pages():
+    out = []
+    for d, dirs, files in os.walk(ROOT):
+        dirs[:] = sorted(x for x in dirs if x not in EXCLUDE_DIRS)
+        for f in sorted(files):
+            if f.endswith('.html'):
+                rel = os.path.relpath(os.path.join(d, f), ROOT)
+                if rel not in SKIP_FILES:
+                    out.append(rel)
+    return out
+
+
+def write(rel, content):
+    p = os.path.join(ROOT, rel)
+    old = open(p, encoding='utf-8').read() if os.path.exists(p) else None
+    if old != content:
+        open(p, 'w', encoding='utf-8').write(content)
+
+
+def site_files(data):
+    urls = ''.join(f'<url><loc>{esc(d["url"])}</loc><lastmod>{TODAY}</lastmod></url>\n'
+                   for d in sorted(data, key=lambda x: (x['url'] != BASE, x['url'])))
+    sm_old = os.path.join(ROOT, 'sitemap.xml')
+    if os.path.exists(sm_old):  # keep lastmod stable when the URL set did not change
+        prev = open(sm_old, encoding='utf-8').read()
+        if re.sub(r'<lastmod>[^<]*</lastmod>', '', prev) == re.sub(r'<lastmod>[^<]*</lastmod>', '',
+                '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n'):
+            urls = None
+    if urls is not None:
+        write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n'
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n')
+
+    write('robots.txt', '# Search and AI crawlers are welcome\nUser-agent: *\nAllow: /\n'
+          'Disallow: /tools/\n\n' + f'Sitemap: {BASE}sitemap.xml\n')
+
+    cats = sorted([d for d in data if d['kind'] == 'category' and d['depth'] == 3], key=lambda d: d['h1'])
+    info = [d for d in data if not d['rel'].startswith('products/') and d['kind'] != 'article'
+            and not d['rel'].startswith('events/')]
+    nprod = sum(1 for d in data if d['kind'] == 'product')
+    L = [f'# {SITE}: {CFG["legal_name"]}', '',
+         f'> {BIZ_DESC} Офіс у місті {CFG["city"]} ({CFG["street"]}), телефон {CFG["phone_display"]}. '
+         f'Каталог українською: {nprod} товарів з артикулами, описами й технічними даними.', '',
+         '- Компанія: ' + CFG['legal_name_full'] + ' (CLIMATE ECO DEVICE)',
+         '- Статус: авторизований преміум-дистриб\'ютор REFCO в Україні (сертифікат REFCO Manufacturing Ltd. на 2027 рік)',
+         f'- Сертифікат: {BASE}certificate/refco-premium-distributor-2027.pdf',
+         '- Виробник: REFCO Manufacturing Ltd., Гітцкірх, Швейцарія, з 1972 року, у складі WIKA Group з 1996 року',
+         f'- Контакти: {CFG["street"]}, м. {CFG["city"]}, Україна; {CFG["phone_display"]}',
+         '- Мова сайту: українська. Ціни на сайті не публікуються: їх уточнюють за телефоном.', '',
+         '## Основні сторінки', '']
+    order = ['index.html', 'kontakty.html', 'products/index.html', os.path.join('landing', 'index.html'), 'downloads.html']
+    for rel in order:
+        d = next((x for x in data if x['rel'] == rel), None)
+        if d:
+            L.append(f'- [{d["title"]}]({d["url"]}): {trim(d["desc"], 160)}')
+    L += ['', '## Категорії продукції', '']
+    L += [f'- [{d["h1"]}]({d["url"]})' for d in cats]
+    L += ['', '## Тематичні сторінки', '']
+    L += [f'- [{d["title"]}]({d["url"]})' for d in sorted(info, key=lambda x: x['rel'])
+          if d['rel'] not in order and d['rel'] not in ('imprint.html', 'agb.html', 'privacy-policy.html')]
+    L += ['', '## Необов\'язково', '',
+          f'- [Новини]({BASE}news.html)', f'- [Блог]({BASE}blog.html)', f'- [Події]({BASE}events.html)',
+          f'- [Вихідні дані]({BASE}imprint.html)', f'- [Умови продажу]({BASE}agb.html)',
+          f'- [Політика конфіденційності]({BASE}privacy-policy.html)',
+          f'- [Мапа сайту]({BASE}sitemap.xml)', '']
+    write('llms.txt', '\n'.join(L))
+
+    man = {'name': f'{SITE}: {CFG["legal_name"]}', 'short_name': SITE, 'lang': 'uk',
+           'start_url': '../', 'icons': [{'src': 'apple-touch-icon.png', 'sizes': '180x180', 'type': 'image/png'}],
+           'theme_color': '#ffffff', 'background_color': '#ffffff', 'display': 'standalone'}
+    write(os.path.join('favicon', 'site.webmanifest'), json.dumps(man, ensure_ascii=False, indent=4) + '\n')
+
+    make_404()
+
+
+def make_404():
+    s = open(os.path.join(ROOT, 'kontakty.html'), encoding='utf-8').read()
+    s = re.sub(r'<!--seo-->.*?<!--/seo-->', '', s, flags=re.S)
+    s = re.sub(r'<title>.*?</title>', f'<title>Сторінку не знайдено{esc(SUFFIX)}</title>'
+               f'<base href="{esc(BASE)}"/><meta content="noindex" name="robots"/>', s, count=1, flags=re.S)
+    main = ('<main class="main-content" data-uk-height-viewport="expand: true"><div class="uk-section">'
+            '<div class="uk-container uk-text-center"><p class="uk-text-lead uk-text-primary">404</p>'
+            '<h1>Сторінку не знайдено</h1><p>Можливо, адреса змінилася. Перейдіть до каталогу або зв\'яжіться з нами.</p>'
+            '<p><a class="uk-button uk-button-primary uk-margin-small-right" href="products/index.html">Каталог продукції</a>'
+            '<a class="uk-button uk-button-default" href="kontakty.html">Контакти</a></p></div></div></main>')
+    s = re.sub(r'<main\b.*?</main>', lambda _: main, s, count=1, flags=re.S)
+    s = s.replace('class="uk-active"', 'class=""')
+    write('404.html', s)
+
+
+def main():
+    rels = pages()
+    # descriptions shared by 3+ pages are template text, not page-specific
+    counts = {}
+    for rel in rels:
+        head = open(os.path.join(ROOT, rel), encoding='utf-8').read().split('</head>')[0]
+        d = meta_val(head, 'name', 'description')
+        if d:
+            counts[d] = counts.get(d, 0) + 1
+    generic = {d for d, n in counts.items() if n >= 3 or len(d) < 25}
+    h1s = {}
+    for rel in rels:
+        if classify(rel) == 'category':
+            m = re.search(r'<h1[^>]*>(.*?)</h1>', open(os.path.join(ROOT, rel), encoding='utf-8').read(), re.S)
+            if m:
+                h1s[text(m.group(1))] = h1s.get(text(m.group(1)), 0) + 1
+    GENERIC_CATS.update(k for k, n in h1s.items() if n > 1)
+    data, changed = [], 0
+    for rel in rels:
+        r = process(rel, generic, data)
+        changed += bool(r)
+    site_files(data)
+    print(f'pages: {len(data)}, changed: {changed}, base: {BASE}')
+
+
+if __name__ == '__main__':
+    sys.exit(main())

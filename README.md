@@ -10,3 +10,19 @@
 - Розділ «Про нас», «Контактні особи» та форми зворотного зв'язку прибрано на прохання замовника.
 - Фото товарів і PDF-документи підвантажуються з оригінального refco.ch, щоб не роздувати репозиторій.
 - Для кирилиці підключено Montserrat (Google Fonts): `build/js/ua-cyrillic.css`.
+
+## SEO, соцмережі та AI-пошук
+Шар SEO генерує скрипт `tools/seo/apply_seo.py` (налаштування в `tools/seo/config.json`). Він безпечний для повторного запуску і робить:
+- заголовки й унікальні meta description для всіх сторінок, абсолютні canonical;
+- Open Graph і Twitter Card (брендова картинка `build/images/og-refco-ua.jpg`, шаблон `tools/seo/og-image.html`);
+- JSON-LD: LocalBusiness (компанія), WebSite, Product, BreadcrumbList, Article, FAQPage (блок «Поширені запитання» у Контактах);
+- alt для фото товарів;
+- `sitemap.xml`, `robots.txt`, `llms.txt`, `404.html`, `favicon/site.webmanifest`.
+
+Запускати після будь-яких змін сторінок: `python3 tools/seo/apply_seo.py`
+
+### Перехід на власний домен
+1. У `tools/seo/config.json` вписати нову адресу в `base_url` (наприклад `https://refco.com.ua/`), стару залишити в `legacy_base_urls`.
+2. Створити файл `CNAME` з доменом і налаштувати DNS за інструкцією GitHub Pages.
+3. Запустити скрипт, закомітити, додати сайт у Google Search Console і Bing Webmaster Tools, надіслати `sitemap.xml`.
+4. Посилання на профіль Google Business, Facebook, LinkedIn додати в `same_as` у config.json і перезапустити скрипт.

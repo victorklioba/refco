@@ -1,15 +1,12 @@
 {
-    "name": "",
-    "short_name": "",
+    "name": "REFCO Україна: ТОВ «КЛІМАТ ЕКО ПРИЛАД»",
+    "short_name": "REFCO Україна",
+    "lang": "uk",
+    "start_url": "../",
     "icons": [
         {
-            "src": "/favicon/android-chrome-192x192.png",
-            "sizes": "192x192",
-            "type": "image/png"
-        },
-        {
-            "src": "/favicon/android-chrome-512x512.png",
-            "sizes": "512x512",
+            "src": "apple-touch-icon.png",
+            "sizes": "180x180",
             "type": "image/png"
         }
     ],

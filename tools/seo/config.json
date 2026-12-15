@@ -1,0 +1,16 @@
+{
+  "base_url": "https://victorklioba.github.io/refco/",
+  "legacy_base_urls": ["https://victorklioba.github.io/refco/"],
+  "site_name": "REFCO Україна",
+  "legal_name": "ТОВ «КЛІМАТ ЕКО ПРИЛАД»",
+  "legal_name_full": "ТОВАРИСТВО З ОБМЕЖЕНОЮ ВІДПОВІДАЛЬНІСТЮ «КЛІМАТ ЕКО ПРИЛАД»",
+  "alt_names": ["КЛІМАТ ЕКО ПРИЛАД", "CLIMATE ECO DEVICE", "REFCO Україна"],
+  "phone": "+380739814779",
+  "phone_display": "+380 73 981 4779",
+  "street": "вул. Данила Апостола, 7",
+  "city": "Львів",
+  "country": "UA",
+  "same_as": [],
+  "default_image": "build/images/og-refco-ua.jpg",
+  "default_image_size": [1200, 630]
+}

@@ -1,0 +1,6 @@
+# Search and AI crawlers are welcome
+User-agent: *
+Allow: /
+Disallow: /tools/
+
+Sitemap: https://victorklioba.github.io/refco/sitemap.xml
