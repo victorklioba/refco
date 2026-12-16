@@ -1,0 +1,18 @@
+/* Pages built from the admin (tools/cms/build.py): partners map and cards, text pages, news body */
+.cms-partner-map{height:460px;border-radius:4px;z-index:0;background:#e9eeed}
+@media (max-width:640px){.cms-partner-map{height:340px}}
+.cms-partner-filters{gap:8px;margin-bottom:24px}
+.cms-partner{display:flex;flex-direction:column;transition:box-shadow .2s}
+.cms-partner.cms-active{box-shadow:0 0 0 2px #357067,0 14px 25px rgba(0,0,0,.16)}
+.cms-partner__logo{height:72px;display:flex;align-items:center;margin-bottom:16px}
+.cms-partner__logo img{max-height:72px;max-width:180px;object-fit:contain}
+.cms-partner__initials{width:64px;height:64px;border-radius:50%;background:#357067;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
+.cms-partner p{margin-top:8px}
+.cms-partner .uk-button-text{text-transform:none}
+.cms-pin{width:26px;height:26px;border-radius:50% 50% 50% 0;background:#357067;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.cms-pin--distributor{background:#1e4a43}
+.cms-pin--service{background:#c9a227}
+.leaflet-popup-content{font-family:inherit;font-size:14px;line-height:1.45}
+.leaflet-popup-content b{color:#357067}
+.cms-body img{max-width:100%;height:auto}
+.cms-body ul,.cms-body ol{padding-left:20px}

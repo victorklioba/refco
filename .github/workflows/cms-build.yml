@@ -1,0 +1,47 @@
+# Перебудовує сторінки після змін в адмінці (/admin -> content/) і комітить результат у main.
+name: CMS build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'content/**'
+      - 'tools/cms/**'
+      - 'build/uploads/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cms-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build pages from content/
+        run: |
+          python3 tools/cms/build.py
+          git add -A
+          python3 tools/postprocess/apply_fixes.py
+          python3 tools/seo/apply_seo.py
+      - name: Commit
+        run: |
+          git config user.name "refco-cms-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Нічого не змінилось"; exit 0; fi
+          git commit -q -m "Адмінка: перебудова сторінок ($(git log -1 --format=%h HEAD))"
+          for i in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

@@ -10,6 +10,10 @@ BRANCH="${BRANCH:-main}"
 
 if [ "${1:-}" != "--no-fetch" ]; then
   git -C "$SRC" fetch -q --depth 1 origin "$BRANCH"
+  # cron запускає це кожні 5 хвилин: якщо нових комітів немає, нічого не робимо
+  if [ "$(git -C "$SRC" rev-parse HEAD)" = "$(git -C "$SRC" rev-parse FETCH_HEAD)" ] && [ -f "$WEB/index.html" ] && [ "${FORCE:-0}" != "1" ]; then
+    exit 0
+  fi
   git -C "$SRC" reset -q --hard FETCH_HEAD
 fi
 

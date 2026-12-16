@@ -1,0 +1,253 @@
+# Адмінка сайту REFCO Україна (Sveltia CMS). Документація: docs/ADMIN.md
+# Кожне збереження = коміт у main репозиторію victorklioba/refco.
+# Після коміту GitHub Action (.github/workflows/cms-build.yml) перебудовує сторінки,
+# а VPS підтягує зміни командою refco-update (або сам, якщо увімкнено автооновлення).
+
+backend:
+  name: github
+  repo: victorklioba/refco
+  branch: main
+  # Вхід за персональним токеном GitHub (див. docs/ADMIN.md). Щоб увімкнути кнопку
+  # «Sign In with GitHub», потрібен OAuth-сервер (base_url) і тоді додати oauth сюди.
+  auth_methods: [token]
+  commit_messages:
+    create: "Адмінка: додано {{collection}} «{{slug}}»"
+    update: "Адмінка: змінено {{collection}} «{{slug}}»"
+    delete: "Адмінка: видалено {{collection}} «{{slug}}»"
+    uploadMedia: "Адмінка: завантажено {{path}}"
+    deleteMedia: "Адмінка: видалено {{path}}"
+
+site_url: https://refco.com.ua
+display_url: https://refco.com.ua
+logo:
+  src: /favicon/apple-touch-icon.png
+
+media_folder: build/uploads
+public_folder: /build/uploads
+media_libraries:
+  default:
+    config:
+      max_file_size: 5000000
+      slugify_filename: true
+      transformations:
+        raster_image:
+          format: webp
+          quality: 85
+          width: 1600
+          height: 1600
+
+slug:
+  encoding: ascii
+  clean_accents: true
+  transliterate_locale: uk
+  maxlength: 70
+
+collections:
+  - name: partners
+    label: "Дистриб'ютори та партнери"
+    label_singular: "Партнер"
+    description: "Компанії на сторінці «Партнери» і на карті. Позначку на карті ставте кліком по мапі."
+    folder: content/partners
+    extension: json
+    format: json
+    create: true
+    delete: true
+    slug: "{{title}}"
+    identifier_field: title
+    summary: "{{title}} - {{city}}"
+    sortable_fields: [title, city, region, order]
+    preview_path: partnery.html
+    editor:
+      preview: false
+    fields:
+      - {name: title, label: "Назва компанії", widget: string, hint: "Наприклад: ТОВ «Хвак Інжиніринг»"}
+      - name: kind
+        label: "Тип"
+        widget: select
+        default: partner
+        options:
+          - {label: "Дистриб'ютор", value: distributor}
+          - {label: "Дилер", value: dealer}
+          - {label: "Сервісний центр", value: service}
+          - {label: "Партнер", value: partner}
+      - name: region
+        label: "Область"
+        widget: select
+        options:
+              - "м. Київ"
+              - "Вінницька область"
+              - "Волинська область"
+              - "Дніпропетровська область"
+              - "Донецька область"
+              - "Житомирська область"
+              - "Закарпатська область"
+              - "Запорізька область"
+              - "Івано-Франківська область"
+              - "Київська область"
+              - "Кіровоградська область"
+              - "Луганська область"
+              - "Львівська область"
+              - "Миколаївська область"
+              - "Одеська область"
+              - "Полтавська область"
+              - "Рівненська область"
+              - "Сумська область"
+              - "Тернопільська область"
+              - "Харківська область"
+              - "Херсонська область"
+              - "Хмельницька область"
+              - "Черкаська область"
+              - "Чернівецька область"
+              - "Чернігівська область"
+              - "Автономна Республіка Крим"
+      - {name: city, label: "Населений пункт", widget: string, hint: "Наприклад: м. Київ, с. Петропавлівська Борщагівка"}
+      - {name: address, label: "Адреса", widget: string, required: false, hint: "Вулиця, будинок, офіс"}
+      - name: location
+        label: "Позначка на карті"
+        widget: map
+        required: false
+        decimals: 6
+        hint: "Знайдіть місце на мапі і клацніть, щоб поставити позначку. Без позначки компанія показується лише в списку."
+      - name: phones
+        label: "Телефони"
+        widget: list
+        required: false
+        field: {name: phone, label: "Телефон", widget: string}
+      - {name: email, label: "E-mail", widget: string, required: false}
+      - {name: website, label: "Сайт", widget: string, required: false, hint: "Наприклад: hvac.com.ua"}
+      - {name: hours, label: "Графік роботи", widget: string, required: false, hint: "Наприклад: Пн-Пт 9:00-18:00"}
+      - {name: logo, label: "Логотип", widget: image, required: false}
+      - {name: description, label: "Короткий опис", widget: text, required: false}
+      - {name: featured, label: "Показувати першим", widget: boolean, default: false, required: false}
+      - {name: order, label: "Порядок (менше = вище)", widget: number, value_type: int, default: 100, required: false}
+      - {name: published, label: "Показувати на сайті", widget: boolean, default: true}
+
+  - name: news
+    label: "Новини"
+    label_singular: "Новина"
+    description: "Нові новини з'являються першими на сторінці «Новини» і на головній."
+    folder: content/news
+    extension: json
+    format: json
+    create: true
+    delete: true
+    slug: "{{title}}"
+    identifier_field: title
+    summary: "{{title}} ({{date}})"
+    sortable_fields: [date, title]
+    preview_path: "news/{{slug}}.html"
+    fields:
+      - {name: title, label: "Заголовок", widget: string}
+      - {name: date, label: "Дата", widget: datetime, time_format: false, format: "YYYY-MM-DD", default: "{{datetime}}"}
+      - {name: summary, label: "Короткий анонс", widget: text, required: false, hint: "1-2 речення: жирний вступ і опис для Google та соцмереж"}
+      - {name: image, label: "Головне фото", widget: image, required: false}
+      - {name: body, label: "Текст", widget: markdown, required: false}
+      - name: gallery
+        label: "Галерея"
+        widget: list
+        required: false
+        field: {name: image, label: "Фото", widget: image}
+      - {name: published, label: "Опубліковано", widget: boolean, default: true}
+
+  - name: pages
+    label: "Сторінки"
+    description: "Тексти юридичних сторінок. Розділ починається із заголовка ## Назва розділу."
+    editor:
+      preview: false
+    files:
+      - name: imprint
+        label: "Вихідні дані"
+        file: content/pages/imprint.json
+        preview_path: imprint.html
+        fields: &page_fields
+          - {name: title, label: "Заголовок", widget: string}
+          - {name: body, label: "Текст", widget: markdown}
+      - name: agb
+        label: "Умови продажу"
+        file: content/pages/agb.json
+        preview_path: agb.html
+        fields: *page_fields
+      - name: privacy
+        label: "Політика конфіденційності"
+        file: content/pages/privacy-policy.json
+        preview_path: privacy-policy.html
+        fields: *page_fields
+
+  - name: pages_extra
+    label: "Додаткові сторінки"
+    label_singular: "Сторінка"
+    description: "Нові сторінки, наприклад «Доставка і оплата» чи «Гарантія». Адреса: refco.com.ua/<адреса>.html"
+    folder: content/pages-extra
+    extension: json
+    format: json
+    create: true
+    delete: true
+    slug: "{{title}}"
+    identifier_field: title
+    preview_path: "{{slug}}.html"
+    fields:
+      - {name: title, label: "Заголовок", widget: string}
+      - {name: description, label: "Опис для Google", widget: text, required: false}
+      - {name: body, label: "Текст", widget: markdown}
+      - {name: show_in_footer, label: "Кнопка в футері", widget: boolean, default: false, required: false}
+      - {name: footer_label, label: "Напис на кнопці", widget: string, required: false, hint: "Якщо порожньо, береться заголовок"}
+      - {name: published, label: "Опубліковано", widget: boolean, default: true}
+
+  - name: settings
+    label: "Налаштування"
+    editor:
+      preview: false
+    files:
+      - name: company
+        label: "Контакти компанії"
+        file: content/settings/company.json
+        fields:
+          - {name: legal_name, label: "Коротка назва", widget: string}
+          - {name: legal_name_full, label: "Повна назва", widget: string}
+          - {name: tagline, label: "Підпис під назвою", widget: string}
+          - {name: phone_display, label: "Основний телефон", widget: string, hint: "У форматі +380 73 981 4779. Контакти показуються в «Контактах», у футері кожної сторінки й в описах для Google; змінений телефон, адреса чи назва замінюються в текстах усіх сторінок."}
+          - name: extra_phones
+            label: "Додаткові телефони"
+            widget: list
+            required: false
+            field: {name: phone, label: "Телефон", widget: string}
+          - {name: email, label: "E-mail", widget: string, required: false}
+          - {name: hours, label: "Графік роботи", widget: string, required: false}
+          - {name: edrpou, label: "Код ЄДРПОУ", widget: string, required: false}
+          - {name: street, label: "Вулиця і будинок", widget: string}
+          - {name: city, label: "Місто", widget: string}
+          - name: socials
+            label: "Соцмережі у футері"
+            widget: object
+            fields:
+              - {name: facebook, label: "Facebook", widget: string, required: false}
+              - {name: linkedin, label: "LinkedIn", widget: string, required: false}
+              - {name: instagram, label: "Instagram", widget: string, required: false}
+              - {name: youtube, label: "YouTube", widget: string, required: false}
+          - name: same_as
+            label: "Профілі компанії для Google"
+            widget: list
+            required: false
+            hint: "Google Business, Facebook, LinkedIn саме вашої компанії"
+            field: {name: url, label: "Посилання", widget: string}
+      - name: faq
+        label: "Поширені запитання"
+        file: content/settings/faq.json
+        fields:
+          - name: items
+            label: "Запитання"
+            label_singular: "Запитання"
+            hint: "Блок FAQ на сторінці «Контакти» і розмітка FAQ для Google"
+            widget: list
+            summary: "{{fields.q}}"
+            fields:
+              - {name: q, label: "Запитання", widget: string}
+              - {name: a, label: "Відповідь", widget: text}
+      - name: partners_page
+        label: "Сторінка «Партнери»"
+        file: content/settings/partners.json
+        fields:
+          - {name: title, label: "Заголовок", widget: string}
+          - {name: intro, label: "Вступний текст", widget: markdown, required: false}
+          - {name: cta_title, label: "Заклик унизу: заголовок", widget: string, required: false}
+          - {name: cta_text, label: "Заклик унизу: текст", widget: markdown, required: false}

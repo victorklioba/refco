@@ -1,0 +1,20 @@
+{
+  "title": "ТОВ «Хвак Інжиніринг»",
+  "kind": "partner",
+  "region": "Київська область",
+  "city": "с. Петропавлівська Борщагівка",
+  "address": "вул. Озерна, 10",
+  "phones": [
+    "(066) 20 56 450",
+    "(098) 490 76 79"
+  ],
+  "email": "",
+  "website": "",
+  "hours": "",
+  "logo": "",
+  "description": "",
+  "location": "{\"type\": \"Point\", \"coordinates\": [30.345961, 50.437199]}",
+  "featured": false,
+  "order": 10,
+  "published": true
+}

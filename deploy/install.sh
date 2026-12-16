@@ -9,7 +9,7 @@
 #   DOMAIN       домен сайту без www (порожньо: сайт відкривається за IP, без HTTPS)
 #   EMAIL        e-mail для Let's Encrypt (потрібен разом з DOMAIN)
 #   WWW=0        не додавати www.DOMAIN (за замовчуванням додається)
-#   AUTO_UPDATE=1  щогодини підтягувати свіжу версію з GitHub (cron)
+#   AUTO_UPDATE=1  кожні 5 хвилин підтягувати свіжу версію з GitHub (cron)
 #   REPO, BRANCH джерело коду (за замовчуванням victorklioba/refco, main)
 set -euo pipefail
 
@@ -68,8 +68,8 @@ if [ -n "$DOMAIN" ]; then
 fi
 
 if [ "$AUTO_UPDATE" = "1" ]; then
-  echo "17 * * * * root /usr/local/bin/refco-update >> /var/log/refco-update.log 2>&1" > /etc/cron.d/refco-update
-  echo "==> Автооновлення щогодини увімкнено (/etc/cron.d/refco-update)"
+  echo "*/5 * * * * root /usr/local/bin/refco-update >> /var/log/refco-update.log 2>&1" > /etc/cron.d/refco-update
+  echo "==> Автооновлення кожні 5 хвилин увімкнено (/etc/cron.d/refco-update)"
 fi
 
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')

@@ -14,6 +14,9 @@
 |---|---|
 | `index.html` | Головна |
 | `kontakty.html` | Контакти, сертифікат, FAQ |
+| `partnery.html` | Дистриб'ютори та партнери з картою (генерується з адмінки) |
+| `admin/` | Адмінка (Sveltia CMS), див. [ADMIN.md](ADMIN.md) |
+| `content/` | Дані, які редагує адмінка (JSON): партнери, новини, сторінки, контакти, FAQ |
 | `products/` | Категорії, підкатегорії та 1 627 сторінок товарів |
 | `pages/`, `landingpages/` | Промосторінки та продуктові лендинги |
 | `news/`, `news.html`, `events/`, `events.html`, `blogs/`, `blog.html` | Новини, події, блог |
@@ -24,6 +27,9 @@
 | `10 Bilder Website/`, `20 Bilder Produkte/`, `30 Dokumente Website/`, `REFCO Media database/`, `_default_upload_bucket/` | Фото та файли (назви тек як на refco.ch, щоб не ламати шляхи) |
 | `certificate/`, `favicon/` | Сертифікат дистриб'ютора, іконки |
 | `sitemap.xml`, `robots.txt`, `llms.txt`, `404.html` | Генеруються SEO-скриптом |
+| `tools/cms/` | Генератор сторінок з `content/` (запускати першим) |
+| `build/uploads/`, `build/vendor/leaflet/` | Фото з адмінки, бібліотека карти |
+| `.github/workflows/cms-build.yml` | Автоперебудова після змін в адмінці |
 | `tools/postprocess/` | Скрипт виправлень після перебудови сторінок, дані фільтрів |
 | `tools/seo/` | SEO-скрипт і його налаштування `config.json` |
 | `deploy/` | Встановлення та оновлення на VPS (Nginx) |
@@ -33,11 +39,15 @@
 
 ## 3. Як вносити зміни
 
+### Через адмінку (рекомендовано)
+Партнери, новини, контакти, FAQ, юридичні й додаткові сторінки редагуються на https://refco.com.ua/admin/. Інструкція: [ADMIN.md](ADMIN.md). Блоки між коментарями `<!--cms:...-->` у HTML вручну не редагувати.
+
 ### Текст, ціна, фото на окремій сторінці
 1. Відредагувати потрібний `.html` (будь-яким редактором або прямо на GitHub).
 2. Фото класти поруч з іншими в `20 Bilder Produkte/...` або `10 Bilder Website/...`, у HTML писати відносний шлях (`../20%20Bilder%20Produkte/...` зі сторінок у підтеках).
 3. Запустити скрипти (Python 3.8+, без сторонніх бібліотек):
    ```bash
+   python3 tools/cms/build.py
    python3 tools/postprocess/apply_fixes.py
    python3 tools/seo/apply_seo.py
    ```

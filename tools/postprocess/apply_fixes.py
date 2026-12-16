@@ -113,7 +113,7 @@ def process(rel):
 def main():
     files = subprocess.run(['git', '-c', 'core.quotepath=off', 'ls-files', '*.html'], cwd=ROOT,
                            capture_output=True, text=True).stdout.split('\n')
-    files = [f for f in files if f and not f.startswith('tools/')]
+    files = [f for f in files if f and not f.startswith(('tools/', 'admin/', 'content/'))]
     changed = sum(process(f) for f in files)
     print(f'pages: {len(files)}, changed: {changed}')
 

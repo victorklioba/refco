@@ -2,5 +2,6 @@
 User-agent: *
 Allow: /
 Disallow: /tools/
+Disallow: /admin/
 
 Sitemap: https://refco.com.ua/sitemap.xml

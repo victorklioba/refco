@@ -25,10 +25,22 @@ from urllib.parse import quote, urljoin
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CFG = json.load(open(os.path.join(os.path.dirname(__file__), 'config.json'), encoding='utf-8'))
+# Company data and FAQ edited in the admin (/admin -> content/settings/) override config.json
+_COMPANY = os.path.join(ROOT, 'content', 'settings', 'company.json')
+if os.path.exists(_COMPANY):
+    _c = json.load(open(_COMPANY, encoding='utf-8'))
+    for _k in ('legal_name', 'legal_name_full', 'phone_display', 'street', 'city', 'email'):
+        if _c.get(_k):
+            CFG[_k] = _c[_k]
+    if _c.get('phone_display'):
+        _d = re.sub(r'\D', '', _c['phone_display'])
+        CFG['phone'] = '+' + ('38' + _d if _d.startswith('0') and len(_d) == 10 else _d)
+    if _c.get('same_as'):
+        CFG['same_as'] = [u for u in _c['same_as'] if u]
 BASE = CFG['base_url'].rstrip('/') + '/'
 SITE = CFG['site_name']
 SUFFIX = ' | ' + SITE
-EXCLUDE_DIRS = {'.git', 'tools', 'node_modules'}
+EXCLUDE_DIRS = {'.git', 'tools', 'node_modules', 'admin', 'content', 'deploy', 'docs', '.github'}
 SKIP_FILES = {'404.html'}
 TODAY = datetime.date.today().isoformat()
 
@@ -63,6 +75,11 @@ FAQ = [
      "Технічні дані та документи є на сторінці кожного товару, а каталоги, інструкції "
      "й листівки зібрано в розділі «Завантаження»."),
 ]
+_FAQ = os.path.join(ROOT, 'content', 'settings', 'faq.json')
+if os.path.exists(_FAQ):
+    _items = json.load(open(_FAQ, encoding='utf-8')).get('items') or []
+    if _items:
+        FAQ = [(i['q'], i['a']) for i in _items if i.get('q') and i.get('a')]
 
 
 def esc(s):
@@ -125,6 +142,7 @@ def business():
         'alternateName': CFG['alt_names'], 'description': BIZ_DESC, 'url': BASE,
         'logo': BASE + 'build/images/logo.798d0593.svg', 'image': BASE + CFG['default_image'],
         'telephone': CFG['phone'],
+        **({'email': CFG['email']} if CFG.get('email') else {}),
         'address': {'@type': 'PostalAddress', 'streetAddress': CFG['street'],
                     'addressLocality': CFG['city'], 'addressCountry': CFG['country']},
         'areaServed': {'@type': 'Country', 'name': 'Україна'},
@@ -411,7 +429,7 @@ def site_files(data):
               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n')
 
     write('robots.txt', '# Search and AI crawlers are welcome\nUser-agent: *\nAllow: /\n'
-          'Disallow: /tools/\n\n' + f'Sitemap: {BASE}sitemap.xml\n')
+          'Disallow: /tools/\nDisallow: /admin/\n\n' + f'Sitemap: {BASE}sitemap.xml\n')
 
     cats = sorted([d for d in data if d['kind'] == 'category' and d['depth'] == 3], key=lambda d: d['h1'])
     info = [d for d in data if not d['rel'].startswith('products/') and d['kind'] != 'article'
