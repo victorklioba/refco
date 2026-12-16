@@ -13,7 +13,11 @@ What it does for every *.html page:
     WebSite, Product, BreadcrumbList, FAQPage) inside <!--seo-->...<!--/seo-->;
   - fills empty alt on product images;
   - rewrites legacy base URLs to base_url.
-It also regenerates sitemap.xml, robots.txt, llms.txt, 404.html, favicon/site.webmanifest.
+It also regenerates sitemap.xml, robots.txt, llms.txt, 404.html, favicon/site.webmanifest
+and the IndexNow key file. Search Console / Bing Webmaster codes: put them into config.json
+("google_site_verification", "bing_site_verification") and rerun: they go into the home page.
+Descriptions are capped at 160 characters and titles at ~70 (what Google shows); images get
+alt text and native lazy loading (except the logo and the first two images in <main>).
 """
 import datetime
 import html
@@ -48,6 +52,12 @@ BIZ_DESC = ("Авторизований преміум-дистриб'ютор R
             "та компоненти для холодильної техніки, кондиціювання й теплових насосів (HVAC/R).")
 CONTACT_TAIL = (f"Офіційний дистриб'ютор REFCO в Україні {CFG['legal_name']}, "
                 f"{CFG['city']}, {CFG['phone_display']}.")
+# Google shows ~155-160 characters of a description: keep the page-specific part first
+DESC_MAX = 160
+SHORT_TAIL = f"Офіційний дистриб'ютор в Україні, {CFG['city']}, {CFG['phone_display']}."
+TITLE_MAX = 70
+UA_MONTHS = {'січня': 1, 'лютого': 2, 'березня': 3, 'квітня': 4, 'травня': 5, 'червня': 6, 'липня': 7,
+             'серпня': 8, 'вересня': 9, 'жовтня': 10, 'листопада': 11, 'грудня': 12}
 
 LISTING_DESC = {
     'news.html': 'Новини REFCO: нові інструменти для HVAC/R, виставки, нагороди й події компанії. ' + CONTACT_TAIL,
@@ -98,6 +108,14 @@ def trim(s, n):
         return s
     cut = s[:n - 1].rsplit(' ', 1)[0].rstrip(',;:.-')
     return cut + '…'
+
+
+def fit(lead, tail, n=DESC_MAX):
+    lead = lead.strip()
+    if len(lead) + 1 + len(tail) <= n:
+        return f'{lead} {tail}'
+    room = n - 1 - len(tail)
+    return f'{trim(lead, room)} {tail}' if room >= 60 else trim(lead, n)
 
 
 def url_for(rel):
@@ -209,8 +227,22 @@ def fill_alts(s, kind, model, name):
             label = f'{label} - {text(sub.group(1))}'
         if not label:
             return art
-        return re.sub(r'<img alt="" (?!class="uk-cover")', f'<img alt="{esc(trim(label, 120))}" ', art)
+        return re.sub(r'<img alt="" ', f'<img alt="{esc(trim(label, 120))}" ', art)
     s = re.sub(r'<article\b.*?</article>', card, s, flags=re.S)
+
+    def block(m):  # "Головне" highlight teaser and header slider items: label = their own text
+        b = m.group(0)
+        if '<img alt="" ' not in b:
+            return b
+        hs = [text(x) for x in re.findall(r'<h[1-3][^>]*>(.*?)</h[1-3]>', b, re.S)]
+        lead = re.search(r'uk-margin-large-top">([^<]{12,})<', b)
+        label = text(lead.group(1)).split(':')[0] if lead else ' - '.join(h for h in hs[:2] if h)
+        if not label:
+            return b
+        return re.sub(r'<img alt="" ', f'<img alt="{esc(trim(label, 120))}" ', b)
+    s = re.sub(r'<div class="uk-grid uk-grid-collapse tm-highlight".*?</picture>', block, s, flags=re.S)
+    s = re.sub(r'<li class="uk-width-1-1 uk-cover-container">.*?</li>', block, s, flags=re.S)
+    s = s.replace('alt="REFCO Manufacturing Ltd." height=', f'alt="{esc(SITE)}" height=')
     if kind == 'product' and model:
         start = s.find('tm-product-detail')
         end = s.find('<h2', start)
@@ -220,6 +252,52 @@ def fill_alts(s, kind, model, name):
                          f'<img alt="{label}" ', s[start:end])
             s = s[:start] + seg + s[end:]
     return s
+
+
+def lazy_images(s):
+    """Native lazy loading for every image except the logo and the first two in <main>
+    (hero / main product photo), so the largest contentful paint is not delayed."""
+    main = s.find('<main')
+    seen = [0]
+
+    def one(m):
+        tag = m.group(0)
+        if 'loading=' in tag or 'logo.' in tag:
+            return tag
+        if m.start() > main >= 0 and seen[0] < 2:
+            seen[0] += 1
+            return tag
+        return tag.replace('<img ', '<img decoding="async" loading="lazy" ', 1)
+    return re.sub(r'<img\b[^>]*>', one, s)
+
+
+def event_ld(body, url, img, desc):
+    main = body[body.find('<main'):body.find('</main>')]
+    parts = [p for p in (text(x) for x in re.split(r'<[^>]+>', main)) if p]
+    m = None
+    for p in parts:
+        m = re.fullmatch(r'(\d{1,2})\s*-\s*(\d{1,2})\s+(\S+)\s+(\d{4})', p)
+        if m and m.group(3) in UA_MONTHS:
+            break
+        m = None
+    if not m:
+        return None
+    d1, d2, mon, y = int(m.group(1)), int(m.group(2)), UA_MONTHS[m.group(3)], int(m.group(4))
+    rest = [p for p in parts[parts.index(m.group(0)) + 1:] if p != 'Назад до огляду']
+    name, place = (rest + ['', ''])[:2]
+    if not name or not place:
+        return None
+    city_country = [x.strip() for x in place.split(',') if x.strip()]
+    return {'@context': 'https://schema.org', '@type': 'Event', 'name': name,
+            'startDate': f'{y:04d}-{mon:02d}-{d1:02d}', 'endDate': f'{y:04d}-{mon:02d}-{d2:02d}',
+            'eventStatus': 'https://schema.org/EventScheduled',
+            'eventAttendanceMode': 'https://schema.org/OfflineEventAttendanceMode',
+            'location': {'@type': 'Place', 'name': place,
+                         'address': {'@type': 'PostalAddress',
+                                     'addressLocality': city_country[0] if city_country else place,
+                                     **({'addressCountry': city_country[1]} if len(city_country) > 1 else {})}},
+            'image': img, 'description': trim(desc, 200), 'url': url,
+            'organizer': {'@type': 'Organization', 'name': 'REFCO Manufacturing Ltd.', 'url': 'https://www.refco.ch/'}}
 
 
 def process(rel, generic_descs, data):
@@ -255,9 +333,10 @@ def process(rel, generic_descs, data):
         if not name:
             lm = re.search(r'uk-container-xsmall"><div><p>(.*?)</p>', body, re.S)
             name = trim(text(lm.group(1)), 160) if lm else ''
-        title = f'{model} - {trim(name, 58)}' if name and name != model else model
-        desc = f'{model}' + (f' (арт. {art})' if art else '') + (f': {name}.' if name else '.')
-        desc = trim(desc + ' Оригінальний інструмент REFCO (Швейцарія). ' + CONTACT_TAIL, 300)
+        room = max(24, TITLE_MAX - len(SUFFIX) - len(model) - 3)
+        title = f'{model} - {trim(name, room)}' if name and name != model else model
+        lead = f'{model}' + (f' (арт. {art})' if art else '') + (f': {name.rstrip(".")}.' if name else '.')
+        desc = fit(lead + ' Оригінал REFCO (Швейцарія).', SHORT_TAIL)
         page_title = title + SUFFIX
         og_title = title
     elif rel == 'index.html':
@@ -265,7 +344,7 @@ def process(rel, generic_descs, data):
         og_title = page_title
         desc = ("Оригінальні інструменти REFCO (Швейцарія) для холодильної техніки, кондиціювання "
                 "й теплових насосів: манометричні колектори, вакуумні насоси, заправні ваги, "
-                "течошукачі, конденсатні насоси. " + CONTACT_TAIL)
+                "течошукачі, конденсатні насоси. " + SHORT_TAIL)
     elif rel == 'kontakty.html':
         page_title = "Контакти: офіційний дистриб'ютор REFCO у Львові" + SUFFIX
         og_title = "Контакти офіційного дистриб'ютора REFCO в Україні"
@@ -287,16 +366,18 @@ def process(rel, generic_descs, data):
             if len(names) >= 4 and cat in GENERIC_CATS:
                 cat = f'{cat}: {names[-2]}'
             page_title = f'{cat}: купити в Україні' + SUFFIX
+            if len(page_title) > TITLE_MAX:
+                page_title = cat + SUFFIX
             og_title = f'{cat} REFCO'
             lead = old_desc.split(' Офіційний дистриб')[0] if old_desc and old_desc not in generic_descs else ''
             if lead.startswith(f'{h1}: інструменти та компоненти REFCO'):
                 lead = ''
             if not lead:
                 lead = f'{cat}: інструменти та компоненти REFCO для HVAC/R.'
-        desc = trim(lead, 170) + ' ' + CONTACT_TAIL
+        desc = fit(lead, SHORT_TAIL)
     else:
-        page_title = (base_t or h1 or SITE) + SUFFIX
         og_title = base_t or h1 or SITE
+        page_title = trim(og_title, TITLE_MAX - len(SUFFIX)) + SUFFIX
         if rel in LISTING_DESC:
             desc = LISTING_DESC[rel]
         elif old_desc and old_desc not in generic_descs:
@@ -306,7 +387,7 @@ def process(rel, generic_descs, data):
             ps = [text(p) for p in re.findall(r'<p[^>]*>(.*?)</p>', main, re.S)]
             ps = [p for p in ps if len(p) >= 60 and 'Читати далі' not in p and not p.startswith('Новини ')]
             desc = ps[0] if ps else f'{og_title}. {CONTACT_TAIL}'
-    desc = trim(desc, 300)
+    desc = trim(desc, DESC_MAX)
 
     url = url_for(rel)
     img = rebase(old_img) if old_img.startswith('http') else (abs_url(old_img, rel) if old_img else '')
@@ -336,6 +417,12 @@ def process(rel, generic_descs, data):
              f'<meta content="{esc(trim(desc, 200))}" name="twitter:description"/>',
              f'<meta content="{esc(img)}" name="twitter:image"/>']
 
+    if rel == 'index.html':
+        for key, meta in (('google_site_verification', 'google-site-verification'),
+                          ('bing_site_verification', 'msvalidate.01')):
+            if CFG.get(key):
+                tags.append(f'<meta content="{esc(CFG[key])}" name="{meta}"/>')
+
     lds = []
     if rel in ('index.html', 'kontakty.html') or rel.replace(os.sep, '/') == 'landing/index.html':
         lds.append(business())
@@ -363,6 +450,10 @@ def process(rel, generic_descs, data):
     bc = breadcrumbs(body, rel, h1)
     if bc:
         lds.append(bc)
+    if rel.replace(os.sep, '/').startswith('events/'):
+        ev = event_ld(body, url, img, desc)
+        if ev:
+            lds.append(ev)
     if kind == 'article':
         lds.append({'@context': 'https://schema.org', '@type': 'Article', 'headline': trim(h1 or og_title, 110),
                     'description': trim(desc, 200), 'image': img, 'url': url, 'inLanguage': 'uk',
@@ -378,6 +469,7 @@ def process(rel, generic_descs, data):
     if rel == 'kontakty.html':
         body = add_faq(body)
     body = fill_alts(body, kind, model, name)
+    body = lazy_images(body)
     s = head + body
     if s != orig:
         open(path, 'w', encoding='utf-8').write(s)
@@ -468,6 +560,9 @@ def site_files(data):
     write(os.path.join('favicon', 'site.webmanifest'), json.dumps(man, ensure_ascii=False, indent=4) + '\n')
 
     make_404()
+
+    if CFG.get('indexnow_key'):  # key file that proves to Bing/Yandex/Seznam that we own the domain
+        write(CFG['indexnow_key'] + '.txt', CFG['indexnow_key'] + '\n')
 
 
 def make_404():

@@ -13,7 +13,7 @@
 
 - [REFCO Україна: офіційний дистриб'ютор швейцарських інструментів HVAC/R](https://refco.com.ua/): Оригінальні інструменти REFCO (Швейцарія) для холодильної техніки, кондиціювання й теплових насосів: манометричні колектори, вакуумні насоси, заправні ваги…
 - [Контакти офіційного дистриб'ютора REFCO в Україні](https://refco.com.ua/kontakty.html): ТОВ «КЛІМАТ ЕКО ПРИЛАД»: авторизований преміум-дистриб'ютор REFCO в Україні. м. Львів, вул. Данила Апостола, 7, тел. +380 73 981 4779. Консультації й…
-- [Каталог продукції REFCO](https://refco.com.ua/products/): Повний каталог інструментів і компонентів REFCO для HVAC/R. Офіційний дистриб'ютор REFCO в Україні ТОВ «КЛІМАТ ЕКО ПРИЛАД», Львів, +380 73 981 4779.
+- [Каталог продукції REFCO](https://refco.com.ua/products/): Повний каталог інструментів і компонентів REFCO для HVAC/R. Офіційний дистриб'ютор в Україні, Львів, +380 73 981 4779.
 - [REFCO | Швейцарські інструменти для холодильної техніки та кондиціювання](https://refco.com.ua/landing/): REFCO: швейцарський виробник інструментів і компонентів для HVAC/R з 1972 року. Манометричні колектори, вакуумні насоси, заправні ваги, дренажні помпи…
 - [Завантаження](https://refco.com.ua/downloads.html): Каталоги, інструкції з експлуатації, листівки й технічна документація REFCO для завантаження. Офіційний дистриб'ютор REFCO в Україні ТОВ «КЛІМАТ ЕКО ПРИЛАД»…
 
@@ -39,17 +39,17 @@
 
 - [Блог](https://refco.com.ua/blog.html)
 - [Події](https://refco.com.ua/events.html)
-- [Антисифонний клапан: без булькання в конденсатних насосах](https://refco.com.ua/landingpages/Anti-siphon-valve.html)
+- [Антисифонний клапан: без булькання в конденсатних…](https://refco.com.ua/landingpages/Anti-siphon-valve.html)
 - [Спеціальні комплекти колекторів для R32 та R452A](https://refco.com.ua/landingpages/Manifold-bundles.html)
-- [REFSCALE-S: електронні заправні ваги заввишки лише 35 мм](https://refco.com.ua/landingpages/REFSCALE-S.html)
+- [REFSCALE-S: електронні заправні ваги заввишки лише…](https://refco.com.ua/landingpages/REFSCALE-S.html)
 - [Новини](https://refco.com.ua/news.html)
-- [Дренажні насоси - гнучкі рішення для різних застосувань](https://refco.com.ua/pages/condensate-pumps.html)
+- [Дренажні насоси - гнучкі рішення для різних…](https://refco.com.ua/pages/condensate-pumps.html)
 - [Повний асортимент](https://refco.com.ua/pages/full-assortment.html)
 - [Максимальна доступність](https://refco.com.ua/pages/maximum-availability.html)
 - [Швейцарська якість преміум-класу](https://refco.com.ua/pages/premium-swiss-quality.html)
 - [REFMESH](https://refco.com.ua/pages/refmesh.html)
 - [Принцип роботи холодильного циклу](https://refco.com.ua/pages/refrigeration-cycle.html)
-- [Конденсатні насоси VAMP | Компактні, тихі та прості в монтажі](https://refco.com.ua/pages/vamp-condensate-pumps.html)
+- [Конденсатні насоси VAMP | Компактні, тихі та прості…](https://refco.com.ua/pages/vamp-condensate-pumps.html)
 - [Дистриб'ютори та партнери](https://refco.com.ua/partnery.html)
 
 ## Необов'язково

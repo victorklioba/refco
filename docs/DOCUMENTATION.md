@@ -72,14 +72,18 @@
 - замінює e-mail REFCO Швейцарія на сторінку «Контакти», перекладає залишки «No».
 
 **`tools/seo/apply_seo.py`** (запускати другим, безпечно повторювати):
-- title, унікальні meta description, абсолютні canonical;
+- title до ~70 символів, унікальні meta description до 160 символів (стільки показує Google), абсолютні canonical;
 - Open Graph і Twitter Card (картинка `build/images/og-refco-ua.jpg`);
-- JSON-LD: LocalBusiness, WebSite, Product, BreadcrumbList, Article, FAQPage;
-- alt для фото товарів;
-- генерує `sitemap.xml`, `robots.txt`, `llms.txt`, `404.html`, `favicon/site.webmanifest`;
+- JSON-LD: LocalBusiness, WebSite, Product, BreadcrumbList, Article, Event (виставки), FAQPage;
+- alt для фото (товари, картки новин, слайдер, блок «Головне», логотип);
+- `loading="lazy"` для всіх фото, крім логотипа і перших двох у `<main>` (швидкість, Core Web Vitals);
+- коди підтвердження Google Search Console і Bing (`google_site_verification`, `bing_site_verification` у `config.json`) на головній;
+- генерує `sitemap.xml`, `robots.txt`, `llms.txt`, `404.html`, `favicon/site.webmanifest`, файл ключа IndexNow;
 - замінює стару адресу сайту (`legacy_base_urls`) на нову (`base_url`) у всіх сторінках.
 
 Налаштування компанії і адреси сайту: `tools/seo/config.json` (`base_url`, назви, телефон, адреса, `same_as` для соцмереж і Google Business).
+
+**`tools/seo/indexnow.py`**: після кожного `refco-update` на VPS надсилає в IndexNow (Bing, а через нього пошук ChatGPT/Copilot) нові й змінені сторінки з `sitemap.xml`. Ключ `indexnow_key` у `config.json`, файл ключа лежить у корені сайту. Вимкнути: `INDEXNOW=0`.
 
 ## 5. Власний домен
 
@@ -88,7 +92,7 @@
 1. У `tools/seo/config.json`: `base_url` = нова адреса (наприклад `https://refco.com.ua/`), стару `https://victorklioba.github.io/refco/` залишити в `legacy_base_urls`.
 2. `python3 tools/seo/apply_seo.py`, закомітити, запушити.
 3. Опублікувати на VPS за [DEPLOY-VPS.md](DEPLOY-VPS.md) або підключити домен до GitHub Pages (файл `CNAME` + DNS).
-4. Додати сайт у Google Search Console і Bing Webmaster Tools, надіслати `sitemap.xml`.
+4. Додати сайт у Google Search Console і Bing Webmaster Tools (найпростіше: перевірка через DNS у Cloudflare; або код з мета-тега вписати в `config.json` і перезапустити скрипт), надіслати `sitemap.xml`.
 5. Посилання на Google Business, Facebook, LinkedIn вписати в `same_as`, перезапустити скрипт.
 
 Без кроку 1 canonical, Open Graph, sitemap і `<base>` на сторінці 404 вказуватимуть на github.io.

@@ -25,4 +25,9 @@ rsync -a --delete \
   "$SRC/" "$WEB/"
 chown -R www-data:www-data "$WEB" 2>/dev/null || true
 
+# Повідомити Bing/IndexNow про нові й змінені сторінки (вимкнути: INDEXNOW=0)
+if [ "${INDEXNOW:-1}" = "1" ] && command -v python3 >/dev/null; then
+  python3 "$SRC/tools/seo/indexnow.py" --web "$WEB" || true
+fi
+
 echo "$(date '+%F %T') оновлено до $(git -C "$SRC" log -1 --format='%h %s' | cut -c1-90)"
