@@ -376,8 +376,12 @@ def process(rel, generic_descs, data):
                 lead = f'{cat}: інструменти та компоненти REFCO для HVAC/R.'
         desc = fit(lead, SHORT_TAIL)
     else:
+        if base_t.endswith('…') and h1.startswith(base_t[:-1].rstrip()):
+            base_t = h1  # title was shortened by an earlier run: take the full text back from <h1>
         og_title = base_t or h1 or SITE
-        page_title = trim(og_title, TITLE_MAX - len(SUFFIX)) + SUFFIX
+        # long headline: drop the brand suffix first, shorten only if still too long
+        page_title = (og_title + SUFFIX if len(og_title) + len(SUFFIX) <= TITLE_MAX
+                      else trim(og_title, TITLE_MAX))
         if rel in LISTING_DESC:
             desc = LISTING_DESC[rel]
         elif old_desc and old_desc not in generic_descs:
@@ -457,7 +461,10 @@ def process(rel, generic_descs, data):
     if kind == 'article':
         lds.append({'@context': 'https://schema.org', '@type': 'Article', 'headline': trim(h1 or og_title, 110),
                     'description': trim(desc, 200), 'image': img, 'url': url, 'inLanguage': 'uk',
-                    'publisher': {'@id': ORG_ID}, 'author': {'@type': 'Organization', 'name': 'REFCO'}})
+                    'publisher': {'@id': ORG_ID},
+                    'author': ({'@type': 'Organization', 'name': CFG['legal_name'], 'url': BASE}
+                               if rel.replace(os.sep, '/').startswith('porady/')
+                               else {'@type': 'Organization', 'name': 'REFCO'})})
         pub = meta_val(head, 'property', 'article:published_time')
         if pub:
             lds[-1]['datePublished'] = pub
