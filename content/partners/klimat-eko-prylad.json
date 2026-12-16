@@ -1,0 +1,17 @@
+{
+  "title": "ТОВ «КЛІМАТ ЕКО ПРИЛАД»",
+  "kind": "distributor",
+  "region": "Львівська область",
+  "city": "м. Львів",
+  "address": "вул. Данила Апостола, 7",
+  "location": "{\"type\": \"Point\", \"coordinates\": [24.0297, 49.8397]}",
+  "phones": ["+380 73 981 4779"],
+  "email": "",
+  "website": "",
+  "hours": "",
+  "logo": "",
+  "description": "Авторизований преміум-дистриб'ютор REFCO в Україні. Повний асортимент, консультації, постачання партнерам.",
+  "featured": true,
+  "order": 1,
+  "published": true
+}
