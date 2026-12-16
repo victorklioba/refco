@@ -47,7 +47,6 @@
 - [Повний асортимент](https://victorklioba.github.io/refco/pages/full-assortment.html)
 - [Максимальна доступність](https://victorklioba.github.io/refco/pages/maximum-availability.html)
 - [Швейцарська якість преміум-класу](https://victorklioba.github.io/refco/pages/premium-swiss-quality.html)
-- [Корисні функції](https://victorklioba.github.io/refco/pages/refmaster-reftune.html)
 - [REFMESH](https://victorklioba.github.io/refco/pages/refmesh.html)
 - [Принцип роботи холодильного циклу](https://victorklioba.github.io/refco/pages/refrigeration-cycle.html)
 - [Конденсатні насоси VAMP | Компактні, тихі та прості в монтажі](https://victorklioba.github.io/refco/pages/vamp-condensate-pumps.html)
