@@ -25,7 +25,7 @@
         var tels = [].slice.call(card.querySelectorAll('a[href^="tel:"]')).map(function (a) {
           return '<a href="' + a.getAttribute('href') + '">' + esc(a.textContent) + '</a>';
         }).join('<br>');
-        var icon = L.divIcon({ className: '', html: '<div class="cms-pin cms-pin--' + it.dataset.kind + '"></div>', iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -26] });
+        var icon = L.divIcon({ className: '', html: '<div class="cms-pin cms-pin--' + it.dataset.kind + '"></div>', iconSize: [26, 26], iconAnchor: [13, 26], zIndexOffset: 0, popupAnchor: [0, -26] });
         var m = L.marker([+it.dataset.lat, +it.dataset.lng], { icon: icon, title: title })
           .bindPopup('<b>' + esc(title) + '</b><br>' + esc(kind) + '<br>' + esc(place) + (tels ? '<br>' + tels : '') +
             '<br><a href="#p-' + it.dataset.id + '" class="cms-to-card">Детальніше</a>');

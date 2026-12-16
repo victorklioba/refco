@@ -47,6 +47,7 @@ KINDS = {
     'service': 'Сервісний центр',
     'partner': 'Партнер',
 }
+KINDS_PLURAL = {'distributor': "Дистриб'ютори", 'dealer': 'Дилери', 'service': 'Сервісні центри', 'partner': 'Партнери'}
 
 # ---------------------------------------------------------------- helpers
 
@@ -513,7 +514,7 @@ def build_partners(partners, settings):
     filt = ''
     if len(items) > 1:
         btns = '<button class="uk-button uk-button-primary uk-button-small cms-kind" data-kind="" type="button">Усі</button>' + ''.join(
-            f'<button class="uk-button uk-button-default uk-button-small cms-kind" data-kind="{k}" type="button">{esc(KINDS[k])}</button>'
+            f'<button class="uk-button uk-button-default uk-button-small cms-kind" data-kind="{k}" type="button">{esc(KINDS_PLURAL[k])}</button>'
             for k in kinds_used) if len(kinds_used) > 1 else ''
         sel = ''
         if len(regions) > 1:
