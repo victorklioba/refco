@@ -16,3 +16,13 @@
 .leaflet-popup-content b{color:#357067}
 .cms-body img{max-width:100%;height:auto}
 .cms-body ul,.cms-body ol{padding-left:20px}
+/* Tips (porady) */
+.cms-tip-topic{background:#357067;text-transform:none;font-size:13px;padding:2px 10px}
+.cms-tip-image{display:block;margin:0 auto;width:auto!important;max-width:100%;max-height:520px;border-radius:4px}
+.cms-tip-body h2{margin-top:40px}
+.cms-tip-body table{width:100%}
+.cms-tip-cta .uk-button-default{color:#fff;border-color:rgba(255,255,255,.7)}
+.cms-tip-cta .uk-button-default:hover{background:#fff;color:#357067}
+.cms-tip-body ol{list-style:decimal}
+.cms-tip-body ul{list-style:disc}
+.cms-tip-body li{padding-left:4px}

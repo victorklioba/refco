@@ -61,7 +61,7 @@ UA_MONTHS = {'січня': 1, 'лютого': 2, 'березня': 3, 'квіт�
 
 LISTING_DESC = {
     'news.html': 'Новини REFCO: нові інструменти для HVAC/R, виставки, нагороди й події компанії. ' + CONTACT_TAIL,
-    'blog.html': 'Блог REFCO: практичні поради для монтажників холодильної техніки й кондиціонерів, оновлення ПЗ та новинки. ' + CONTACT_TAIL,
+    'porady.html': 'Поради майстру: вакуумування, пошук витоків, заправка холодоагенту, монтаж і діагностика кондиціонерів та теплових насосів. Нова порада щовівторка. ' + CONTACT_TAIL,
     'events.html': 'Виставки та події REFCO: Chillventa, ISH, AHR Expo, Mostra Convegno та інші, де можна побачити новинки REFCO наживо.',
     'downloads.html': 'Каталоги, інструкції з експлуатації, листівки й технічна документація REFCO для завантаження. ' + CONTACT_TAIL,
 }
@@ -212,7 +212,7 @@ def classify(rel):
         return 'product'
     if r.startswith('products/') and ('~c' in r or r.endswith('index.html')):
         return 'category'
-    if r.startswith(('news/', 'blogs/')):
+    if r.startswith(('news/', 'porady/')):
         return 'article'
     return r
 
@@ -458,6 +458,9 @@ def process(rel, generic_descs, data):
         lds.append({'@context': 'https://schema.org', '@type': 'Article', 'headline': trim(h1 or og_title, 110),
                     'description': trim(desc, 200), 'image': img, 'url': url, 'inLanguage': 'uk',
                     'publisher': {'@id': ORG_ID}, 'author': {'@type': 'Organization', 'name': 'REFCO'}})
+        pub = meta_val(head, 'property', 'article:published_time')
+        if pub:
+            lds[-1]['datePublished'] = pub
 
     block = '<!--seo-->' + ''.join(tags) + ''.join(ld(x) for x in lds) + '<!--/seo-->'
 
@@ -548,7 +551,7 @@ def site_files(data):
     L += [f'- [{d["title"]}]({d["url"]})' for d in sorted(info, key=lambda x: x['rel'])
           if d['rel'] not in order and d['rel'] not in ('imprint.html', 'agb.html', 'privacy-policy.html')]
     L += ['', '## Необов\'язково', '',
-          f'- [Новини]({BASE}news.html)', f'- [Блог]({BASE}blog.html)', f'- [Події]({BASE}events.html)',
+          f'- [Новини]({BASE}news.html)', f'- [Події]({BASE}events.html)',
           f'- [Вихідні дані]({BASE}imprint.html)', f'- [Умови продажу]({BASE}agb.html)',
           f'- [Політика конфіденційності]({BASE}privacy-policy.html)',
           f'- [Мапа сайту]({BASE}sitemap.xml)', '']

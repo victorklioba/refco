@@ -37,7 +37,6 @@
 
 ## Тематичні сторінки
 
-- [Блог](https://refco.com.ua/blog.html)
 - [Події](https://refco.com.ua/events.html)
 - [Антисифонний клапан: без булькання в конденсатних…](https://refco.com.ua/landingpages/Anti-siphon-valve.html)
 - [Спеціальні комплекти колекторів для R32 та R452A](https://refco.com.ua/landingpages/Manifold-bundles.html)
@@ -51,11 +50,11 @@
 - [Принцип роботи холодильного циклу](https://refco.com.ua/pages/refrigeration-cycle.html)
 - [Конденсатні насоси VAMP | Компактні, тихі та прості…](https://refco.com.ua/pages/vamp-condensate-pumps.html)
 - [Дистриб'ютори та партнери](https://refco.com.ua/partnery.html)
+- [Поради майстру](https://refco.com.ua/porady.html)
 
 ## Необов'язково
 
 - [Новини](https://refco.com.ua/news.html)
-- [Блог](https://refco.com.ua/blog.html)
 - [Події](https://refco.com.ua/events.html)
 - [Вихідні дані](https://refco.com.ua/imprint.html)
 - [Умови продажу](https://refco.com.ua/agb.html)

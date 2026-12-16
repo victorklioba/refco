@@ -9,6 +9,11 @@ on:
       - 'tools/cms/**'
       - 'build/uploads/**'
   workflow_dispatch:
+  # Автопублікація порад (content/porady): порада з'являється о 15:00 за Києвом у день своєї дати.
+  # 12:00 UTC = 15:00 улітку (EEST), 13:00 UTC = 15:00 узимку (EET). Якщо нічого нового, коміту немає.
+  schedule:
+    - cron: '0 12,13 * * *'
+    - cron: '25 13 * * *'  # запасний запуск, якщо GitHub пропустив основний
 
 permissions:
   contents: write
@@ -39,7 +44,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if git diff --cached --quiet; then echo "Нічого не змінилось"; exit 0; fi
-          git commit -q -m "Адмінка: перебудова сторінок ($(git log -1 --format=%h HEAD))"
+          if [ "${{ github.event_name }}" = "schedule" ]; then MSG="Автопублікація поради"; else MSG="Адмінка: перебудова сторінок ($(git log -1 --format=%h HEAD))"; fi
+          git commit -q -m "$MSG"
           for i in 1 2 3; do
             git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
             sleep 5

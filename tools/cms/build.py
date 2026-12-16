@@ -18,6 +18,10 @@ What comes from where:
   content/partners/*.json        -> partnery.html: map (Leaflet + OpenStreetMap), filters, cards;
                                     "Партнери" item in the main menu of every page.
   content/news/*.json            -> news/<slug>.html + cards on news.html and the home page.
+  content/porady/*.json          -> porady/<slug>.html + porady.html (tips for technicians) and the
+                                    "Поради" menu item. A tip goes live at 15:00 Kyiv time on its
+                                    date: the scheduled CMS build (cms-build.yml) publishes it, so a
+                                    queue of future-dated tips becomes a weekly auto-posting plan.
   content/pages/*.json           -> imprint.html, agb.html, privacy-policy.html (fixed) and any
                                     extra page <slug>.html; extra pages can get a footer button.
 Files this script created earlier and whose content entry was deleted are removed
@@ -419,18 +423,39 @@ NAV_M = ('<li class="{cls}"><a class="uk-navbar-item-small" href="{p}partnery.ht
          'uk-flex uk-flex-between uk-width-1-1"><span class="">Партнери</span></div></a></li>')
 
 
+def _nav_remove(s, href, label):
+    s = re.sub(r'<li class="[^"]*"><a href="(?:\.\./)*%s">%s</a></li>' % (re.escape(href), label), '', s)
+    return re.sub(r'<li class="[^"]*"><a class="uk-navbar-item-small" href="(?:\.\./)*%s"><div class="tm-vertical-nav-padding '
+                  r'uk-flex uk-flex-between uk-width-1-1"><span class="">%s</span></div></a></li>' % (re.escape(href), label), '', s)
+
+
+def _nav_insert(s, p, href, label, cls, after_href, after_label):
+    d = f'<li class="{cls}"><a href="{p}{href}">{label}</a></li>'
+    m_ = (f'<li class="{cls}"><a class="uk-navbar-item-small" href="{p}{href}"><div class="tm-vertical-nav-padding '
+          f'uk-flex uk-flex-between uk-width-1-1"><span class="">{label}</span></div></a></li>')
+    a = re.escape(after_href)
+    s = re.sub(r'(<li class="[^"]*"><a href="(?:\.\./)*%s">%s</a></li>)' % (a, after_label), lambda m: m.group(1) + d, s, count=1)
+    s = re.sub(r'(<li class="[^"]*"><a class="uk-navbar-item-small" href="(?:\.\./)*%s"><div class="tm-vertical-nav-padding '
+               r'uk-flex uk-flex-between uk-width-1-1"><span class="">%s</span></div></a></li>)' % (a, after_label),
+               lambda m: m.group(1) + m_, s, count=1)
+    return s
+
+
 def nav_item(s, p, show):
-    s = re.sub(r'<li class="[^"]*"><a href="(?:\.\./)*partnery\.html">Партнери</a></li>', '', s)
-    s = re.sub(r'<li class="[^"]*"><a class="uk-navbar-item-small" href="(?:\.\./)*partnery\.html"><div class="tm-vertical-nav-padding '
-               r'uk-flex uk-flex-between uk-width-1-1"><span class="">Партнери</span></div></a></li>', '', s)
-    if not show:
-        return s
-    cls = 'uk-active' if p == '' and '<!--cms:partners-page-->' in s else ''
-    s = re.sub(r'(<li class="[^"]*"><a href="(?:\.\./)*blog\.html">Блог</a></li>)',
-               lambda m: m.group(1) + NAV_D.format(cls=cls, p=p), s, count=1)
-    s = re.sub(r'(<li class="[^"]*"><a class="uk-navbar-item-small" href="(?:\.\./)*blog\.html"><div class="tm-vertical-nav-padding '
-               r'uk-flex uk-flex-between uk-width-1-1"><span class="">Блог</span></div></a></li>)',
-               lambda m: m.group(1) + NAV_M.format(cls=cls, p=p), s, count=1)
+    """Menu: "Поради" takes the place of the old "Блог" item (blog removed 2026-12-16), "Партнери" follows it."""
+    s = _nav_remove(s, 'partnery.html', 'Партнери')
+    # the first build after the blog removal turns the old Блог item into a Поради anchor
+    s = re.sub(r'(<li class=")[^"]*("><a href="(?:\.\./)*)blog\.html">Блог</a></li>', r'\1\2porady.html">Поради</a></li>', s)
+    s = re.sub(r'(<li class=")[^"]*("><a class="uk-navbar-item-small" href="(?:\.\./)*)blog\.html("><div class="tm-vertical-nav-padding '
+               r'uk-flex uk-flex-between uk-width-1-1"><span class="">)Блог(</span></div></a></li>)', r'\1\2porady.html\3Поради\4', s)
+    tips_active = '<!--cms:tips-page-->' in s
+    s = re.sub(r'<li class="[^"]*">(<a href="(?:\.\./)*porady\.html">Поради</a></li>)',
+               lambda m: f'<li class="{"uk-active" if tips_active else ""}">' + m.group(1), s)
+    s = re.sub(r'<li class="[^"]*">(<a class="uk-navbar-item-small" href="(?:\.\./)*porady\.html">)',
+               lambda m: f'<li class="{"uk-active" if tips_active else ""}">' + m.group(1), s)
+    if show:
+        cls = 'uk-active' if p == '' and '<!--cms:partners-page-->' in s else ''
+        s = _nav_insert(s, p, 'partnery.html', 'Партнери', cls, 'porady.html', 'Поради')
     return s
 
 
@@ -552,7 +577,7 @@ def build_partners(partners, settings):
 
 # ---------------------------------------------------------------- news
 
-def news_card(n, prefix, home=False):
+def news_card(n, prefix, home=False, section='news'):
     img = media(n.get('image'), prefix) or prefix + 'build/images/og-refco-ua.jpg'
     date = ua_date(n.get('date'))
     return (f'<div><article class="uk-card uk-card-default uk-card-hover uk-position-relative">'
@@ -561,7 +586,7 @@ def news_card(n, prefix, home=False):
             f'<div class="uk-card-body uk-flex uk-flex-column uk-flex-between"><div><div> {date} </div>'
             f'<h2 class="uk-h5 uk-text-primary uk-margin-medium-bottom uk-margin-top">{esc(n.get("title"))}</h2></div>'
             f'<div><div class="uk-button uk-button-primary">Читати далі</div></div></div>'
-            f'<a class="uk-position-cover" href="{prefix}news/{esc(n["_slug"])}.html" aria-label="{esc(n.get("title"))}"></a></article></div>')
+            f'<a class="uk-position-cover" href="{prefix}{section}/{esc(n["_slug"])}.html" aria-label="{esc(n.get("title"))}"></a></article></div>')
 
 
 def news_page(n):
@@ -630,6 +655,103 @@ def build_news(news):
     return files
 
 
+# ---------------------------------------------------------------- tips (porady)
+
+TIP_HOUR = 15  # a tip goes live at 15:00 Kyiv time on its date
+
+
+def kyiv_now():
+    """Current Kyiv wall-clock time (EET/EEST) as a naive datetime."""
+    utc = datetime.datetime.now(datetime.timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return utc.astimezone(ZoneInfo('Europe/Kyiv')).replace(tzinfo=None)
+    except Exception:  # no tz database: EU DST rule (last Sunday of March/October, 01:00 UTC)
+        def last_sunday(month):
+            d = datetime.datetime(utc.year, month + 1, 1) - datetime.timedelta(days=1)
+            return d - datetime.timedelta(days=(d.weekday() + 1) % 7)
+        naive = utc.replace(tzinfo=None)
+        summer = last_sunday(3).replace(hour=1) <= naive < last_sunday(10).replace(hour=1)
+        return naive + datetime.timedelta(hours=3 if summer else 2)
+
+
+def tip_due(d):
+    try:
+        day = datetime.date.fromisoformat(str(d.get('date'))[:10])
+    except ValueError:
+        return None
+    return datetime.datetime(day.year, day.month, day.day, TIP_HOUR)
+
+
+def tip_live(d, now):
+    due = tip_due(d)
+    return published(d) and due is not None and due <= now
+
+
+def tip_page(n, others, phone):
+    rel = f'porady/{n["_slug"]}.html'
+    p = '../'
+    date = ua_date(n.get('date'))
+    topic = f'<span class="uk-label cms-tip-topic">{esc(n["topic"])}</span>' if n.get('topic') else ''
+    back = (f'<a class="uk-link-reset uk-text-small" href="../porady.html"><span class="uk-icon uk-margin-small-right" '
+            f'data-uk-icon="icon: ref-back; ratio: 1;"></span> Усі поради </a>')
+    main = ('<!--cms:tips-page--><div class="uk-section tm-section-large-bottom uk-section-muted">'
+            f'<div class="uk-container uk-margin-bottom uk-hidden@s"><div class="uk-flex uk-flex-between"><div>{back}</div><div> {date} </div></div></div>'
+            '<div class="uk-container"><div class="uk-grid" data-uk-grid="">'
+            f'<div class="uk-width-1-5@m uk-visible@s">{back}</div>'
+            '<div class="uk-width-3-5@m uk-flex uk-flex-center"><div class="uk-width-4-5 uk-text-center">'
+            f'{topic}<h1 class="uk-text-break uk-margin-small-top uk-margin-remove-bottom uk-text-primary">{esc(n.get("title"))}</h1></div></div>'
+            f'<div class="uk-width-1-5@m uk-text-small uk-text-right@m uk-visible@s"> {date} </div></div></div>')
+    if n.get('summary'):
+        main += f'<div class="uk-container uk-container-xsmall uk-margin-large-top uk-margin-mlarge-bottom"><div class="uk-text-bold"> {esc(n["summary"])} </div></div>'
+    if n.get('image'):
+        main += (f'<div class="uk-container uk-container-small uk-margin-mlarge"><img alt="{esc(n.get("title"))}" class="uk-width-1-1 cms-tip-image" '
+                 f'src="{esc(media(n["image"], p))}"/></div>')
+    main += f'<div class="uk-container uk-container-xsmall uk-margin-mlarge cms-body cms-tip-body">{markdown(n.get("body"), p)}</div>'
+    main += ('<div class="uk-container uk-container-xsmall uk-margin-large"><div class="uk-card uk-card-primary uk-card-body cms-tip-cta">'
+             '<h2 class="uk-h4 uk-margin-small-bottom">Потрібна консультація щодо інструменту?</h2>'
+             '<p class="uk-margin-remove-top">Підкажемо модель REFCO під ваші задачі, наявність і умови постачання.</p>'
+             + (f'<a class="uk-button uk-button-default uk-margin-small-right" href="tel:{tel(phone)}">{esc(phone)}</a>' if phone else '')
+             + '<a class="uk-button uk-button-default" href="../kontakty.html">Контакти</a></div></div>')
+    if others:
+        main += ('<div class="uk-container uk-margin-large-top"><h2 class="uk-h3">Інші поради</h2>'
+                 '<div class="uk-grid uk-child-width-1-3@m uk-child-width-1-2@s uk-grid-match" data-uk-grid="">'
+                 + ''.join(news_card(o, p, section='porady') for o in others) + '</div></div>')
+    main += (f'<div class="uk-text-center uk-margin-large"><a class="uk-link" href="../porady.html"><span class="uk-icon uk-margin-small-right" '
+             f'data-uk-icon="icon: ref-back; ratio: 1;"></span> Усі поради </a></div></div>')
+    head = '<link href="build/js/ua-cms.css" rel="stylesheet"/>'
+    if n.get('image'):
+        head += f'<meta content="{esc(media(n["image"], p))}" property="og:image"/>'
+    head += f'<meta content="{esc(str(n.get("date"))[:10])}" property="article:published_time"/>'
+    page = make_page(rel, n.get('title', ''), n.get('summary', ''), main, active='porady.html', extra_head=head)
+    return rel, page
+
+
+def build_tips(tips, phone):
+    now = kyiv_now()
+    items = sorted([n for n in tips if tip_live(n, now)], key=lambda n: str(n.get('date', '')), reverse=True)
+    files = []
+    for i, n in enumerate(items):
+        others = (items[:i] + items[i + 1:])[:3]
+        rel, page = tip_page(n, others, phone)
+        write(rel, page)
+        files.append(rel)
+    cards = ''.join(news_card(n, '', section='porady') for n in items) or '<p class="uk-text-muted">Перші поради незабаром з\'являться тут.</p>'
+    main = ('<!--cms:tips-page--><div class="uk-section uk-section-muted"><div class="uk-container">'
+            '<h1 class="uk-margin-small-bottom">Поради майстру</h1>'
+            '<div class="uk-text-lead uk-margin-medium-bottom">Практичні поради для монтажників кондиціонерів, теплових насосів '
+            'і холодильного обладнання: вакуумування, пошук витоків, заправка, монтаж і діагностика. Нова порада щовівторка.</div>'
+            '</div></div><div class="uk-section"><div class="uk-container">'
+            '<div class="uk-grid uk-child-width-1-3@l uk-child-width-1-2@s uk-child-width-1-1 uk-grid-match" data-uk-grid="">'
+            f'{cards}</div></div></div>')
+    desc = ('Поради майстру від REFCO Україна: вакуумування, пошук витоків, заправка холодоагенту, монтаж і діагностика '
+            'кондиціонерів та теплових насосів. Нова порада щовівторка.')
+    write('porady.html', make_page('porady.html', 'Поради майстру', desc, main, active='porady.html',
+                                   extra_head='<link href="build/js/ua-cms.css" rel="stylesheet"/>'))
+    files.append('porady.html')
+    return files
+
+
 # ---------------------------------------------------------------- text pages
 
 PAGE_RE = re.compile(r'(<main class="main-content" data-uk-height-viewport="expand: true">)(<div class="uk-section uk-section-default">.*?)(<div class="uk-section uk-section-xlarge uk-section-primary)', re.S)
@@ -688,7 +810,7 @@ def main():
     for d in load_dir('pages-extra'):
         if published(d):
             d['_file'] = re.sub(r'[^a-z0-9-]', '', d['_slug'].lower()) + '.html'
-            if d['_file'] in {'index.html', 'kontakty.html', 'news.html', 'partnery.html', '404.html'} | {f['_file'] for f in fixed}:
+            if d['_file'] in {'index.html', 'kontakty.html', 'news.html', 'partnery.html', 'porady.html', '404.html'} | {f['_file'] for f in fixed}:
                 continue
             extra.append(d)
 
@@ -697,6 +819,8 @@ def main():
     _, has_partners = build_partners(load_dir('partners'), load_json(os.path.join(CONTENT, 'settings', 'partners.json'), {}))
     generated.append('partnery.html')
     generated += build_news(load_dir('news'))
+    tip_files = build_tips(load_dir('porady'), company.get('phone_display', ''))
+    generated += tip_files
     update_kontakty(company)
     footer_pages = [p for p in extra if p.get('show_in_footer')]
     n = apply_site_wide(company, prev, footer_pages, True)

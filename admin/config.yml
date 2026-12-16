@@ -122,6 +122,33 @@ collections:
       - {name: order, label: "Порядок (менше = вище)", widget: number, value_type: int, default: 100, required: false}
       - {name: published, label: "Показувати на сайті", widget: boolean, default: true}
 
+  - name: porady
+    label: "Поради"
+    label_singular: "Порада"
+    description: "Статті-поради для монтажників (сторінка «Поради майстру»). Порада з'являється на сайті о 15:00 за Києвом у день, вказаний у полі «Дата публікації». Майбутня дата = автопублікація: так можна заздалегідь поставити поради на кожен вівторок."
+    folder: content/porady
+    extension: json
+    format: json
+    create: true
+    delete: true
+    slug: "{{title}}"
+    identifier_field: title
+    summary: "{{date}} - {{title}}"
+    sortable_fields: [date, title, topic]
+    preview_path: "porady/{{slug}}.html"
+    fields:
+      - {name: title, label: "Заголовок", widget: string}
+      - {name: date, label: "Дата публікації", widget: datetime, time_format: false, format: "YYYY-MM-DD", default: "{{datetime}}", hint: "Порада з'явиться о 15:00 за Києвом цього дня. Якщо дата вже минула, після збереження порада з'явиться за 1-2 хв, але не раніше 15:00 сьогоднішнього дня."}
+      - name: topic
+        label: "Тема"
+        widget: select
+        required: false
+        options: ["Вакуумування", "Пошук витоків", "Заправка", "Монтаж", "Діагностика", "Холодоагенти", "Обслуговування"]
+      - {name: summary, label: "Короткий анонс", widget: text, required: false, hint: "1-2 речення: жирний вступ і опис для Google та соцмереж"}
+      - {name: image, label: "Головне фото", widget: image, required: false}
+      - {name: body, label: "Текст", widget: markdown, required: false, hint: "Розділи починайте із заголовка рівня 2. Посилання на товар: адреса сторінки без домену, наприклад products/vacuum-pumps~c3625.html"}
+      - {name: published, label: "Опубліковано", widget: boolean, default: true, hint: "Зніміть, щоб приховати пораду або тимчасово вийняти її з черги"}
+
   - name: news
     label: "Новини"
     label_singular: "Новина"
