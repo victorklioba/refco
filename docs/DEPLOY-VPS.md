@@ -66,7 +66,15 @@ ssh root@IP_СЕРВЕРА 'sudo refco-update'
 
 Копія на GitHub Pages після цього продовжить працювати, але пошуковики вважатимуть основним новий домен.
 
-## 4. Що де лежить на сервері
+### Переадресація www на основний домен
+
+Сайт має відкриватись за однією адресою (`https://refco.com.ua/`), а `www.refco.com.ua` переадресовувати туди кодом 301. Нові встановлення роблять це в Nginx (`deploy/nginx-refco.conf`).
+
+Домен працює через Cloudflare, тому найпростіше зробити це там: Rules -> Redirect Rules -> шаблон "Redirect from WWW to root", статус 301. На сервері нічого міняти не треба.
+
+Альтернатива на сервері (якщо сертифікат ставив certbot через install.sh): `sudo refco-update && sudo DOMAIN=refco.com.ua EMAIL=you@example.com bash /opt/refco/deploy/install.sh` перезапише конфігурацію Nginx і знову підключить наявний сертифікат.
+
+## 4. Що де лежить## 4. Що де лежить на сервері
 
 | Шлях | Що це |
 |---|---|
