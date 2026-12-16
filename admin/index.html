@@ -8,7 +8,37 @@
   <link rel="icon" href="../favicon/favicon-32x32.png" />
 </head>
 <body>
-  <!-- Sveltia CMS 5.9.0 (MIT), self-hosted: admin/sveltia-cms.js + admin/chunks/. Settings: admin/config.yml -->
-  <script src="sveltia-cms.js"></script>
+  <!-- Sveltia CMS 5.9.0 (MIT), self-hosted: admin/sveltia-cms.js + admin/chunks/. Settings: admin/config.yml, docs/ADMIN.md -->
+  <script>
+    // Вхід через Google (deploy/admin-google): якщо сервер уже впустив користувача,
+    // адмінка ходить до GitHub через /admin-api/github з токеном бота, без власного токена.
+    window.CMS_MANUAL_INIT = true;
+    window.refcoAdminStart = function () {
+      var api = location.origin + '/admin-api/github';
+      fetch(api + '/api/v3/user', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (me) {
+          if (!me || !me.login) { CMS.init(); return; }
+          var key = 'sveltia-cms.user', cur = {};
+          try { cur = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) {}
+          if (cur.token !== 'google-session' || cur.login !== me.login) {
+            localStorage.setItem(key, JSON.stringify({ backendName: 'github', token: 'google-session', login: me.login }));
+          }
+          CMS.init({ config: { backend: {
+            name: 'github', repo: 'victorklioba/refco', branch: 'main',
+            api_root: api, graphql_api_root: api + '/api/graphql', auth_methods: ['token'],
+            commit_messages: {
+              create: 'Адмінка: додано {{collection}} «{{slug}}» ({{author-login}})',
+              update: 'Адмінка: змінено {{collection}} «{{slug}}» ({{author-login}})',
+              delete: 'Адмінка: видалено {{collection}} «{{slug}}» ({{author-login}})',
+              uploadMedia: 'Адмінка: завантажено {{path}} ({{author-login}})',
+              deleteMedia: 'Адмінка: видалено {{path}} ({{author-login}})'
+            }
+          } } });
+        });
+    };
+  </script>
+  <script src="sveltia-cms.js" onload="refcoAdminStart()"></script>
 </body>
 </html>
