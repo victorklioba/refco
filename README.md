@@ -2,8 +2,9 @@
 
 Українська версія сайту [refco.ch](https://refco.ch) для авторизованого преміум-дистриб'ютора REFCO в Україні (ТОВ «КЛІМАТ ЕКО ПРИЛАД», Львів). Оригінальна верстка, стилі, фото й логотип REFCO, усі тексти українською.
 
-- Сайт: https://victorklioba.github.io/refco/
-- Лендинг: https://victorklioba.github.io/refco/landing/
+- Сайт: https://refco.com.ua/
+- Лендинг: https://refco.com.ua/landing/
+- Резервна копія на GitHub Pages: https://victorklioba.github.io/refco/ (canonical вказує на refco.com.ua)
 - Публікація на власному сервері: [docs/DEPLOY-VPS.md](docs/DEPLOY-VPS.md)
 
 ## Документація

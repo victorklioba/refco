@@ -3,4 +3,4 @@ User-agent: *
 Allow: /
 Disallow: /tools/
 
-Sitemap: https://victorklioba.github.io/refco/sitemap.xml
+Sitemap: https://refco.com.ua/sitemap.xml

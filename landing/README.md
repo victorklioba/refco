@@ -7,4 +7,4 @@
 - Усі ресурси підключені з кореня сайту через `../`
 - Контакти ведуть на авторизованого дистриб'ютора REFCO в Україні (сторінка kontakty.html)
 
-Онлайн: https://victorklioba.github.io/refco/landing/
+Онлайн: https://refco.com.ua/landing/

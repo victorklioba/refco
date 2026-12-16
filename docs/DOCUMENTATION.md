@@ -71,7 +71,9 @@
 
 Налаштування компанії і адреси сайту: `tools/seo/config.json` (`base_url`, назви, телефон, адреса, `same_as` для соцмереж і Google Business).
 
-## 5. Перехід на власний домен
+## 5. Власний домен
+
+Сайт працює на https://refco.com.ua/ (з 16.12.2026, `base_url` вже змінено, кроки 1-2 виконано). Порядок дій на випадок зміни домену:
 
 1. У `tools/seo/config.json`: `base_url` = нова адреса (наприклад `https://refco.com.ua/`), стару `https://victorklioba.github.io/refco/` залишити в `legacy_base_urls`.
 2. `python3 tools/seo/apply_seo.py`, закомітити, запушити.

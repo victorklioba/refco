@@ -4,59 +4,59 @@
 
 - Компанія: ТОВАРИСТВО З ОБМЕЖЕНОЮ ВІДПОВІДАЛЬНІСТЮ «КЛІМАТ ЕКО ПРИЛАД» (CLIMATE ECO DEVICE)
 - Статус: авторизований преміум-дистриб'ютор REFCO в Україні (сертифікат REFCO Manufacturing Ltd. на 2027 рік)
-- Сертифікат: https://victorklioba.github.io/refco/certificate/refco-premium-distributor-2027.pdf
+- Сертифікат: https://refco.com.ua/certificate/refco-premium-distributor-2027.pdf
 - Виробник: REFCO Manufacturing Ltd., Гітцкірх, Швейцарія, з 1972 року, у складі WIKA Group з 1996 року
 - Контакти: вул. Данила Апостола, 7, м. Львів, Україна; +380 73 981 4779
 - Мова сайту: українська. Ціни на сайті не публікуються: їх уточнюють за телефоном.
 
 ## Основні сторінки
 
-- [REFCO Україна: офіційний дистриб'ютор швейцарських інструментів HVAC/R](https://victorklioba.github.io/refco/): Оригінальні інструменти REFCO (Швейцарія) для холодильної техніки, кондиціювання й теплових насосів: манометричні колектори, вакуумні насоси, заправні ваги…
-- [Контакти офіційного дистриб'ютора REFCO в Україні](https://victorklioba.github.io/refco/kontakty.html): ТОВ «КЛІМАТ ЕКО ПРИЛАД»: авторизований преміум-дистриб'ютор REFCO в Україні. м. Львів, вул. Данила Апостола, 7, тел. +380 73 981 4779. Консультації й…
-- [Каталог продукції REFCO](https://victorklioba.github.io/refco/products/): Повний каталог інструментів і компонентів REFCO для HVAC/R. Офіційний дистриб'ютор REFCO в Україні ТОВ «КЛІМАТ ЕКО ПРИЛАД», Львів, +380 73 981 4779.
-- [REFCO | Швейцарські інструменти для холодильної техніки та кондиціювання](https://victorklioba.github.io/refco/landing/): REFCO: швейцарський виробник інструментів і компонентів для HVAC/R з 1972 року. Манометричні колектори, вакуумні насоси, заправні ваги, дренажні помпи…
-- [Завантаження](https://victorklioba.github.io/refco/downloads.html): Каталоги, інструкції з експлуатації, листівки й технічна документація REFCO для завантаження. Офіційний дистриб'ютор REFCO в Україні ТОВ «КЛІМАТ ЕКО ПРИЛАД»…
+- [REFCO Україна: офіційний дистриб'ютор швейцарських інструментів HVAC/R](https://refco.com.ua/): Оригінальні інструменти REFCO (Швейцарія) для холодильної техніки, кондиціювання й теплових насосів: манометричні колектори, вакуумні насоси, заправні ваги…
+- [Контакти офіційного дистриб'ютора REFCO в Україні](https://refco.com.ua/kontakty.html): ТОВ «КЛІМАТ ЕКО ПРИЛАД»: авторизований преміум-дистриб'ютор REFCO в Україні. м. Львів, вул. Данила Апостола, 7, тел. +380 73 981 4779. Консультації й…
+- [Каталог продукції REFCO](https://refco.com.ua/products/): Повний каталог інструментів і компонентів REFCO для HVAC/R. Офіційний дистриб'ютор REFCO в Україні ТОВ «КЛІМАТ ЕКО ПРИЛАД», Львів, +380 73 981 4779.
+- [REFCO | Швейцарські інструменти для холодильної техніки та кондиціювання](https://refco.com.ua/landing/): REFCO: швейцарський виробник інструментів і компонентів для HVAC/R з 1972 року. Манометричні колектори, вакуумні насоси, заправні ваги, дренажні помпи…
+- [Завантаження](https://refco.com.ua/downloads.html): Каталоги, інструкції з експлуатації, листівки й технічна документація REFCO для завантаження. Офіційний дистриб'ютор REFCO в Україні ТОВ «КЛІМАТ ЕКО ПРИЛАД»…
 
 ## Категорії продукції
 
-- [Бездротове обладнання REFMESH](https://victorklioba.github.io/refco/products/wireless-equipment-refmesh~c1804.html)
-- [Вакуум](https://victorklioba.github.io/refco/products/vacuum~c1790.html)
-- [Вимірювальні прилади](https://victorklioba.github.io/refco/products/test-equipment~c1796.html)
-- [Відведення конденсату](https://victorklioba.github.io/refco/products/condensate-handling~c1797.html)
-- [Гума, пластмаси та хімія](https://victorklioba.github.io/refco/products/rubber-plastics-and-chemicals~c1801.html)
-- [Дрібні металеві деталі](https://victorklioba.github.io/refco/products/metallic-small-parts~c1800.html)
-- [З'єднувачі](https://victorklioba.github.io/refco/products/connectors~c1802.html)
-- [Заправні шланги та вентилі](https://victorklioba.github.io/refco/products/charging-hoses-and-valves~c1794.html)
-- [Манометри](https://victorklioba.github.io/refco/products/gauges~c1792.html)
-- [Манометричні колектори](https://victorklioba.github.io/refco/products/manifolds~c1793.html)
-- [Монтажний інструмент](https://victorklioba.github.io/refco/products/installation-tools~c1798.html)
-- [Обладнання для автокондиціонерів](https://victorklioba.github.io/refco/products/automotive-equipment~c1799.html)
-- [Пошук витоків](https://victorklioba.github.io/refco/products/leak-detection~c1795.html)
-- [Прилади контролю та вимірювання](https://victorklioba.github.io/refco/products/control-and-measuring-devices~c1803.html)
-- [Рекуперація та заправка](https://victorklioba.github.io/refco/products/recovery-and-charging~c1791.html)
+- [Бездротове обладнання REFMESH](https://refco.com.ua/products/wireless-equipment-refmesh~c1804.html)
+- [Вакуум](https://refco.com.ua/products/vacuum~c1790.html)
+- [Вимірювальні прилади](https://refco.com.ua/products/test-equipment~c1796.html)
+- [Відведення конденсату](https://refco.com.ua/products/condensate-handling~c1797.html)
+- [Гума, пластмаси та хімія](https://refco.com.ua/products/rubber-plastics-and-chemicals~c1801.html)
+- [Дрібні металеві деталі](https://refco.com.ua/products/metallic-small-parts~c1800.html)
+- [З'єднувачі](https://refco.com.ua/products/connectors~c1802.html)
+- [Заправні шланги та вентилі](https://refco.com.ua/products/charging-hoses-and-valves~c1794.html)
+- [Манометри](https://refco.com.ua/products/gauges~c1792.html)
+- [Манометричні колектори](https://refco.com.ua/products/manifolds~c1793.html)
+- [Монтажний інструмент](https://refco.com.ua/products/installation-tools~c1798.html)
+- [Обладнання для автокондиціонерів](https://refco.com.ua/products/automotive-equipment~c1799.html)
+- [Пошук витоків](https://refco.com.ua/products/leak-detection~c1795.html)
+- [Прилади контролю та вимірювання](https://refco.com.ua/products/control-and-measuring-devices~c1803.html)
+- [Рекуперація та заправка](https://refco.com.ua/products/recovery-and-charging~c1791.html)
 
 ## Тематичні сторінки
 
-- [Блог](https://victorklioba.github.io/refco/blog.html)
-- [Події](https://victorklioba.github.io/refco/events.html)
-- [Антисифонний клапан: без булькання в конденсатних насосах](https://victorklioba.github.io/refco/landingpages/Anti-siphon-valve.html)
-- [Спеціальні комплекти колекторів для R32 та R452A](https://victorklioba.github.io/refco/landingpages/Manifold-bundles.html)
-- [REFSCALE-S: електронні заправні ваги заввишки лише 35 мм](https://victorklioba.github.io/refco/landingpages/REFSCALE-S.html)
-- [Новини](https://victorklioba.github.io/refco/news.html)
-- [Дренажні насоси - гнучкі рішення для різних застосувань](https://victorklioba.github.io/refco/pages/condensate-pumps.html)
-- [Повний асортимент](https://victorklioba.github.io/refco/pages/full-assortment.html)
-- [Максимальна доступність](https://victorklioba.github.io/refco/pages/maximum-availability.html)
-- [Швейцарська якість преміум-класу](https://victorklioba.github.io/refco/pages/premium-swiss-quality.html)
-- [REFMESH](https://victorklioba.github.io/refco/pages/refmesh.html)
-- [Принцип роботи холодильного циклу](https://victorklioba.github.io/refco/pages/refrigeration-cycle.html)
-- [Конденсатні насоси VAMP | Компактні, тихі та прості в монтажі](https://victorklioba.github.io/refco/pages/vamp-condensate-pumps.html)
+- [Блог](https://refco.com.ua/blog.html)
+- [Події](https://refco.com.ua/events.html)
+- [Антисифонний клапан: без булькання в конденсатних насосах](https://refco.com.ua/landingpages/Anti-siphon-valve.html)
+- [Спеціальні комплекти колекторів для R32 та R452A](https://refco.com.ua/landingpages/Manifold-bundles.html)
+- [REFSCALE-S: електронні заправні ваги заввишки лише 35 мм](https://refco.com.ua/landingpages/REFSCALE-S.html)
+- [Новини](https://refco.com.ua/news.html)
+- [Дренажні насоси - гнучкі рішення для різних застосувань](https://refco.com.ua/pages/condensate-pumps.html)
+- [Повний асортимент](https://refco.com.ua/pages/full-assortment.html)
+- [Максимальна доступність](https://refco.com.ua/pages/maximum-availability.html)
+- [Швейцарська якість преміум-класу](https://refco.com.ua/pages/premium-swiss-quality.html)
+- [REFMESH](https://refco.com.ua/pages/refmesh.html)
+- [Принцип роботи холодильного циклу](https://refco.com.ua/pages/refrigeration-cycle.html)
+- [Конденсатні насоси VAMP | Компактні, тихі та прості в монтажі](https://refco.com.ua/pages/vamp-condensate-pumps.html)
 
 ## Необов'язково
 
-- [Новини](https://victorklioba.github.io/refco/news.html)
-- [Блог](https://victorklioba.github.io/refco/blog.html)
-- [Події](https://victorklioba.github.io/refco/events.html)
-- [Вихідні дані](https://victorklioba.github.io/refco/imprint.html)
-- [Умови продажу](https://victorklioba.github.io/refco/agb.html)
-- [Політика конфіденційності](https://victorklioba.github.io/refco/privacy-policy.html)
-- [Мапа сайту](https://victorklioba.github.io/refco/sitemap.xml)
+- [Новини](https://refco.com.ua/news.html)
+- [Блог](https://refco.com.ua/blog.html)
+- [Події](https://refco.com.ua/events.html)
+- [Вихідні дані](https://refco.com.ua/imprint.html)
+- [Умови продажу](https://refco.com.ua/agb.html)
+- [Політика конфіденційності](https://refco.com.ua/privacy-policy.html)
+- [Мапа сайту](https://refco.com.ua/sitemap.xml)

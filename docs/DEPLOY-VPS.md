@@ -56,9 +56,9 @@ ssh root@IP_СЕРВЕРА 'sudo refco-update'
 
 Команда підтягує останню версію з GitHub і синхронізує веб-теку (видалені в репозиторії файли зникають і з сервера). Якщо увімкнено `AUTO_UPDATE=1`, це відбувається само щогодини, журнал: `/var/log/refco-update.log`.
 
-## 3. Перед публікацією на домені
+## 3. Адреса сайту в SEO
 
-Щоб canonical, Open Graph, sitemap і сторінка 404 вказували на новий домен, а не на github.io, один раз оновити адресу в репозиторії:
+Зроблено 16.12.2026: `base_url` = `https://refco.com.ua/`. Canonical, Open Graph, JSON-LD, sitemap, robots і сторінка 404 вказують на refco.com.ua. Якщо домен зміниться, повторити:
 
 1. `tools/seo/config.json`: `"base_url": "https://refco.com.ua/"`, у `legacy_base_urls` залишити `https://victorklioba.github.io/refco/`.
 2. `python3 tools/seo/apply_seo.py`, закомітити, запушити.
