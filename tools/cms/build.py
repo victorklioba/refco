@@ -35,6 +35,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import blocks  # noqa: E402  (tools/cms/blocks.py)
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CONTENT = os.path.join(ROOT, 'content')
 STATE_PATH = os.path.join(os.path.dirname(__file__), 'state.json')
@@ -389,7 +392,7 @@ def replace_in_content(reps):
                 f.write(new)
 
 
-def apply_site_wide(c, prev, footer_pages, partners_nav):
+def apply_site_wide(c, prev, footer_pages, partners_nav, highlight=None, announcement=None):
     """Footer contacts, socials, footer page buttons, menu item, text replacements on every page."""
     reps = company_replacements(c, prev)
     changed = 0
@@ -412,6 +415,7 @@ def apply_site_wide(c, prev, footer_pages, partners_nav):
             s = AGB_BTN_RE.sub(lambda m: m.group(1) + f'<!--cms:footer-pages-->{fp}<!--/cms:footer-pages-->', s, count=1)
         if not rel.startswith(NAV_SKIP):
             s = nav_item(s, prefix, partners_nav)
+        s = blocks.apply_blocks(s, rel, prefix, highlight, announcement)
         if s != o:
             write(rel, s)
             changed += 1
@@ -823,7 +827,10 @@ def main():
     generated += tip_files
     update_kontakty(company)
     footer_pages = [p for p in extra if p.get('show_in_footer')]
-    n = apply_site_wide(company, prev, footer_pages, True)
+    settings = lambda name: load_json(os.path.join(CONTENT, 'settings', name + '.json'), {}) or {}
+    blocks.build_home(settings('home'), read, write)
+    blocks.build_downloads(load_dir('downloads'), read, write)
+    n = apply_site_wide(company, prev, footer_pages, True, settings('highlight'), settings('announcement'))
 
     # remove pages generated earlier whose content entry is gone
     removed = []

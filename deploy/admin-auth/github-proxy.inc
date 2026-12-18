@@ -9,5 +9,5 @@ proxy_set_header X-Real-IP "";
 proxy_set_header X-Forwarded-For "";
 proxy_hide_header Set-Cookie;
 proxy_buffering off;
-client_max_body_size 30m;
+client_max_body_size 40m;
 add_header Cache-Control "no-store" always;

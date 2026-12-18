@@ -8,6 +8,7 @@ on:
       - 'content/**'
       - 'tools/cms/**'
       - 'build/uploads/**'
+      - 'downloads/files/**'
   workflow_dispatch:
   # Автопублікація порад (content/porady): порада з'являється о 15:00 за Києвом у день своєї дати.
   # 12:00 UTC = 15:00 улітку (EEST), 13:00 UTC = 15:00 узимку (EET). Якщо нічого нового, коміту немає.

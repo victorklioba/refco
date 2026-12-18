@@ -1,0 +1,61 @@
+{
+  "slides": [
+    {
+      "title": "VAMP-F",
+      "subtitle": "Конденсатний насос",
+      "text": "Швидкий і простий монтаж, гнучке застосування, особливо тиха робота та найменший розмір у своєму класі на ринку: це новий конденсатний насос серії VAMP.",
+      "button": "Переглянути продукт",
+      "link": "products/condensate-pump-with-integrated-reservoir-and-optical-level-sensor-with-extendable-posable-hose-for-quick-installation~p565057.html",
+      "image": "/10 Bilder Website/10 Homepage Slider/VAMP-F/image-thumb__6444__headerSlider__default/refco_vamp-f_website_headerslider_de.jpg",
+      "published": true
+    },
+    {
+      "title": "VAMP-CDK",
+      "subtitle": "Кутовий конденсатний насос",
+      "text": "Компактний кутовий конденсатний насос з повним комплектом кабель-каналу.",
+      "button": "Переглянути продукт",
+      "link": "products/corner-condensate-pump-installation-kit~p571774.html",
+      "image": "/10 Bilder Website/10 Homepage Slider/VAMP-CDK/image-thumb__7616__headerSlider__default/refco_vamp-cdk_website_slider_de.jpg",
+      "published": true
+    },
+    {
+      "title": "REFCLAMP",
+      "subtitle": "Бездротові температурні кліщі",
+      "text": "REFCLAMP вимірює температуру труби й повітря, а також вологість навколишнього повітря мобільних і стаціонарних холодильних установок та теплових насосів.",
+      "button": "Переглянути продукт",
+      "link": "products/wireless-temperature-clamp-with-humidity-sensor~p555445.html",
+      "image": "/10 Bilder Website/10 Homepage Slider/image-thumb__5995__headerSlider__default/refco_refclamp_mood_deutsch.jpg",
+      "published": true
+    },
+    {
+      "title": "REFSCALE-S",
+      "subtitle": "Електронні заправні ваги",
+      "text": "Спростіть заміну холодоагенту з новими електронними заправними вагами REFSCALE-S: завдяки найменшій висоті корпусу на них легко встановити балон з холодоагентом.",
+      "button": "Переглянути продукт",
+      "link": "landingpages/REFSCALE-S.html",
+      "image": "/10 Bilder Website/10 Homepage Slider/REFSCALE-S/image-thumb__6266__headerSlider__default/refco_refscale-s_website_slider_de.jpg",
+      "published": true
+    }
+  ],
+  "advantages_title": "Наші переваги",
+  "advantages": [
+    {
+      "title": "Повний асортимент",
+      "text": "Повний асортимент інструментів для професійного техніка-холодильника.",
+      "button": "Дізнатися більше",
+      "link": "pages/full-assortment.html"
+    },
+    {
+      "title": "Найвища доступність",
+      "text": "Відомі найвищою доступністю продукції завдяки власному висотному складу.",
+      "button": "Дізнатися більше",
+      "link": "pages/maximum-availability.html"
+    },
+    {
+      "title": "Швейцарська преміальна якість",
+      "text": "Уся продукція відповідає швейцарським вимогам до якості.",
+      "button": "Дізнатися більше",
+      "link": "pages/premium-swiss-quality.html"
+    }
+  ]
+}
