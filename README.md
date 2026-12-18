@@ -12,7 +12,7 @@
 | Документ | Про що |
 |---|---|
 | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) | Структура сайту, як вносити зміни, службові скрипти, обмеження |
-| [docs/ADMIN.md](docs/ADMIN.md) | Адмінка https://refco.com.ua/admin/ (вхід через Google): партнери з картою, новини, контакти, FAQ, сторінки |
+| [docs/ADMIN.md](docs/ADMIN.md) | Адмінка https://refco.com.ua/admin/ (вхід за логіном і паролем): партнери з картою, новини, контакти, FAQ, сторінки |
 | [docs/DEPLOY-VPS.md](docs/DEPLOY-VPS.md) | Публікація на VPS (Nginx + HTTPS) і оновлення однією командою |
 | [landing/README.md](landing/README.md) | Односторінковий лендинг |
 

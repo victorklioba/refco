@@ -18,46 +18,44 @@
 
 Сторінки товарів (1 627 шт.), події й старі новини адмінка не редагує: це перекладені копії refco.ch, їх змінюють як описано в [DOCUMENTATION.md](DOCUMENTATION.md).
 
-## Вхід через Google (основний спосіб)
+## Вхід за логіном і паролем (основний спосіб)
 
-Адмін відкриває https://refco.com.ua/admin/, обирає свій Google-акаунт і одразу потрапляє в адмінку. Пускає лише e-mail зі списку на сервері. Акаунт GitHub редакторам не потрібен: зміни комітить сервер токеном бота, а в повідомленні коміту видно e-mail автора.
+Адмін відкриває https://refco.com.ua/admin/, бачить форму «Логін / Пароль» і після входу одразу потрапляє в адмінку. Акаунт GitHub редакторам не потрібен: зміни комітить сервер токеном бота, а логін автора видно в повідомленні коміту. Внизу ліворуч кнопка «Вийти».
 
-Як це влаштовано: [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) на VPS перевіряє вхід Google, Nginx пускає до `/admin/` і `/admin-api/` лише після нього і підписує запити до GitHub токеном бота (`deploy/admin-google/`).
+Як це влаштовано: невеликий сервіс `refco-admin-auth` на VPS (Python без залежностей, `deploy/admin-auth/refco-admin-auth.py`) показує форму входу й видає сесію; Nginx пускає до `/admin/` і `/admin-api/` лише з дійсною сесією і підписує запити до GitHub токеном бота.
+
+Захист: паролі зберігаються лише як scrypt-хеші (`/etc/refco/admin-users.json`), сесія в підписаному cookie (HttpOnly, Secure) на 7 днів, зміна пароля чи видалення адміна одразу завершує його сесії. Після 5 невдалих спроб вхід для цієї IP-адреси та цього логіна блокується на 15 хвилин, Nginx додатково обмежує частоту надсилання форми. Пароль щонайменше 10 символів.
 
 ### Налаштування (один раз)
 
-1. **Google Cloud Console** (https://console.cloud.google.com/), будь-який Google-акаунт:
-   - створити проєкт, наприклад `refco-admin`;
-   - *APIs & Services → OAuth consent screen*: тип **External**, назва «REFCO адмінка», e-mail підтримки; статус можна залишити *Testing* і додати адмінів у *Test users*, або натиснути *Publish app* (для входу лише з e-mail і профілем перевірка Google не потрібна);
-   - *Credentials → Create credentials → OAuth client ID*: тип **Web application**, *Authorized redirect URIs*: `https://refco.com.ua/oauth2/callback` → зберегти **Client ID** і **Client secret**.
-2. **Токен бота GitHub** (власник репозиторію `victorklioba`): https://github.com/settings/personal-access-tokens/new → Repository access: *Only select repositories* → `refco` → Permissions → Repository → **Contents: Read and write** → строк дії до року → Generate.
-3. **На VPS**:
+1. **Токен бота GitHub** (власник репозиторію `victorklioba`): https://github.com/settings/personal-access-tokens/new → Repository access: *Only select repositories* → `refco` → Permissions → Repository → **Contents: Read and write** → строк дії до року → Generate.
+2. **На VPS**:
    ```bash
    sudo refco-update
-   sudo GOOGLE_CLIENT_ID='...' GOOGLE_CLIENT_SECRET='...' GITHUB_TOKEN='github_pat_...' \
-        ADMIN_EMAILS='адмін@gmail.com' bash /opt/refco/deploy/admin-google/setup.sh
+   sudo GITHUB_TOKEN='github_pat_...' ADMIN_LOGIN='andy' bash /opt/refco/deploy/admin-auth/setup.sh
    ```
-   Скрипт ставить oauth2-proxy (з перевіркою контрольної суми), сервіс `refco-oauth2-proxy`, Nginx-налаштування й перезавантажує Nginx. Повторний запуск безпечний; змінні, які не вказано, залишаються попередніми.
+   Скрипт ставить сервіс `refco-admin-auth`, команду `refco-admin-passwd`, Nginx-налаштування, перезавантажує Nginx і просить двічі ввести пароль для `ADMIN_LOGIN`. Повторний запуск безпечний; токен, якщо не вказати, залишається попередній.
 
 ### Адміни
 
-Список: `/etc/refco/admin-emails.txt`, один e-mail на рядок. Змінюється на льоту, без перезапуску:
 ```bash
-sudo nano /etc/refco/admin-emails.txt
+sudo refco-admin-passwd add <логін>    # новий адмін або новий пароль
+sudo refco-admin-passwd del <логін>    # прибрати доступ
+sudo refco-admin-passwd list
 ```
-Вхід діє 7 днів, потім Google запитає знову. Прибраний зі списку e-mail втрачає доступ протягом години.
+Зміни діють одразу, перезапуск не потрібен. Забутий пароль: просто задати новий командою `add`.
 
 ### Коли спливе токен бота
 
-Створити новий (крок 2) і виконати `sudo GITHUB_TOKEN='новий' bash /opt/refco/deploy/admin-google/setup.sh`.
+Створити новий (крок 1) і виконати `sudo GITHUB_TOKEN='новий' bash /opt/refco/deploy/admin-auth/setup.sh`.
 
-### Що бачить відвідувач без доступу
+### Що бачить сторонній
 
-`/admin/` переадресовує на вхід Google; чужий e-mail отримує відмову oauth2-proxy. `/admin-api/` без входу відповідає 401, а запити не до репозиторію `victorklioba/refco` блокуються.
+`/admin/` переадресовує на форму входу. `/admin-api/` без входу відповідає 401, запити не до репозиторію `victorklioba/refco` блокуються.
 
 ## Запасний вхід токеном GitHub
 
-Працює, коли Google-вхід не налаштований (наприклад, на копії сайту на GitHub Pages): https://github.com/settings/personal-access-tokens/new (Contents: Read and write на `refco`) → у адмінці **Sign In Using Access Token**. Інші редактори (collaborators репозиторію) використовують classic-токен зі scope `public_repo`. Токен зберігається лише в браузері.
+Працює, коли вхід за паролем не налаштований (наприклад, на копії сайту на GitHub Pages): https://github.com/settings/personal-access-tokens/new (Contents: Read and write на `refco`) → у адмінці **Sign In Using Access Token**. Інші редактори (collaborators репозиторію) використовують classic-токен зі scope `public_repo`. Токен зберігається лише в браузері.
 
 ## Як працювати
 
@@ -87,5 +85,5 @@ sudo nano /etc/refco/admin-emails.txt
 - `tools/cms/state.json`: попередні контакти (для заміни старого телефону/адреси) і список сторінок, які створив генератор (якщо запис видалили в адмінці, сторінку буде видалено).
 - Карта: Leaflet 1.9.4 у `build/vendor/leaflet/`, логіка в `build/js/ua-partners.js`, стилі `build/js/ua-cms.css`. Тайли OpenStreetMap.
 - Оновити Sveltia CMS: `npm pack @sveltia/cms`, скопіювати `dist/sveltia-cms.js` і `dist/chunks/` (без `.map`) в `admin/`.
-- Google-вхід: `admin/index.html` питає `/admin-api/github/api/v3/user`; якщо сервер уже впустив користувача, адмінка стартує з `api_root` = `/admin-api/github` і службовим токеном у браузері (справжній токен додає Nginx). Інакше звичайний вхід токеном. Nginx: `deploy/admin-google/nginx-admin.conf`, `github-proxy.inc`; у `deploy/nginx-refco.conf` є `include /etc/nginx/snippets/refco-admin*.conf;`.
-- Перевірено локально з Nginx і oauth2-proxy v7.15.6: переадресація на Google, 401 без входу, профіль з e-mail, REST-запити до репозиторію. Запити GraphQL до GitHub із середовища розробки перевірити не вдалося: перший вхід на VPS є фінальною перевіркою.
+- Вхід за паролем: `admin/index.html` питає `/admin-api/github/api/v3/user`; якщо сервер уже впустив користувача, адмінка стартує з `api_root` = `/admin-api/github` і службовим токеном у браузері (справжній токен додає Nginx). Інакше звичайний вхід токеном. Nginx: `deploy/admin-auth/nginx-admin.conf`, `github-proxy.inc`; у `deploy/nginx-refco.conf` є `include /etc/nginx/snippets/refco-admin*.conf;`.
+- Перевірено локально з Nginx: форма входу, блокування після 5 помилок, вихід, завершення сесії після зміни пароля, 401 без входу, REST-запити до репозиторію. Запити GraphQL до GitHub із середовища розробки перевірити не вдалося: перший вхід на VPS є фінальною перевіркою.

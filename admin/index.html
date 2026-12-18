@@ -10,7 +10,7 @@
 <body>
   <!-- Sveltia CMS 5.9.0 (MIT), self-hosted: admin/sveltia-cms.js + admin/chunks/. Settings: admin/config.yml, docs/ADMIN.md -->
   <script>
-    // Вхід через Google (deploy/admin-google): якщо сервер уже впустив користувача,
+    // Вхід за логіном і паролем (deploy/admin-auth): якщо сервер уже впустив користувача,
     // адмінка ходить до GitHub через /admin-api/github з токеном бота, без власного токена.
     window.CMS_MANUAL_INIT = true;
     window.refcoAdminStart = function () {
@@ -22,9 +22,15 @@
           if (!me || !me.login) { CMS.init(); return; }
           var key = 'sveltia-cms.user', cur = {};
           try { cur = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) {}
-          if (cur.token !== 'google-session' || cur.login !== me.login) {
-            localStorage.setItem(key, JSON.stringify({ backendName: 'github', token: 'google-session', login: me.login }));
+          if (cur.token !== 'server-session' || cur.login !== me.login) {
+            localStorage.setItem(key, JSON.stringify({ backendName: 'github', token: 'server-session', login: me.login }));
           }
+          var out = document.createElement('a');
+          out.href = '/admin-auth/logout';
+          out.textContent = 'Вийти (' + me.login + ')';
+          out.setAttribute('style', 'position:fixed;left:12px;bottom:10px;z-index:99999;font:13px/1.4 sans-serif;color:#357067;background:#fff;padding:4px 10px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.2);text-decoration:none');
+          out.addEventListener('click', function () { localStorage.removeItem(key); });
+          document.body.appendChild(out);
           CMS.init({ config: { backend: {
             name: 'github', repo: 'victorklioba/refco', branch: 'main',
             api_root: api, graphql_api_root: api + '/api/graphql', auth_methods: ['token'],
