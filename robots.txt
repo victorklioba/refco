@@ -1,4 +1,4 @@
-# Search and AI crawlers are welcome
+# Search and AI crawlers are welcome (refco.com.ua)
 User-agent: *
 Allow: /
 Disallow: /tools/
