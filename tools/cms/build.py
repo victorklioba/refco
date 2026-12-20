@@ -347,11 +347,14 @@ def company_blocks(c, prefix):
     used = [(k, t) for k, t in icons if soc.get(k)]
     links = [f'<a class="uk-icon{" uk-margin-small-right" if i < len(used) - 1 else ""}" data-uk-icon="icon: ref-{k};" '
              f'href="{esc(soc[k])}" rel="noreferrer noopener" target="_blank" title="{t}"></a>' for i, (k, t) in enumerate(used)]
-    socials = '<div>' + ''.join(links) + '</div>' if links else ''
+    # the heading is part of the block, so an empty socials list hides the whole line
+    socials = (SOC_HEAD + '<div>' + ''.join(links) + '</div>') if links else ''
     return foot, cont, socials
 
 
 FOOT_RE = re.compile(r'<address>.*?</address><p class="uk-margin-remove-bottom">.*?</p>', re.S)
+SOC_HEAD = '<p class="uk-margin-medium-top">Стежте за нами в соцмережах</p>'
+SOC_HEAD_RE = re.compile(r'<p class="uk-margin-medium-top">\s*Стежте за нами в соцмережах\s*</p>(<!--cms:socials-->)')
 SOC_RE = re.compile(r'<div><a class="uk-icon[^"]*" data-uk-icon="icon: ref-facebook;".*?</a></div>', re.S)
 CONT_RE = re.compile(r'(<div class="uk-width-1-2@m">\n)(<p class="uk-text-lead uk-text-semibold">.*?Зателефонувати</a>\n)(</div>)', re.S)
 
@@ -406,6 +409,7 @@ def apply_site_wide(c, prev, footer_pages, partners_nav, highlight=None, announc
         s, ok = replace_block(s, 'footer-contacts', foot)
         if not ok:
             s = FOOT_RE.sub(lambda _: f'<!--cms:footer-contacts-->{foot}<!--/cms:footer-contacts-->', s, count=1)
+        s = SOC_HEAD_RE.sub(r'\1', s)  # older pages: heading sat outside the block
         s, ok = replace_block(s, 'socials', socials)
         if not ok:
             s = SOC_RE.sub(lambda _: f'<!--cms:socials-->{socials}<!--/cms:socials-->', s, count=1)
@@ -446,7 +450,9 @@ def _nav_insert(s, p, href, label, cls, after_href, after_label):
 
 
 def nav_item(s, p, show):
-    """Menu: "Поради" takes the place of the old "Блог" item (blog removed 2026-12-16), "Партнери" follows it."""
+    """Menu: "Поради" takes the place of the old "Блог" item (blog removed 2026-12-16), "Партнери" follows it.
+    "Події" (REFCO trade fairs) removed 2026-12-20: events.html redirects to news.html."""
+    s = _nav_remove(s, 'events.html', 'Події')
     s = _nav_remove(s, 'partnery.html', 'Партнери')
     # the first build after the blog removal turns the old Блог item into a Поради anchor
     s = re.sub(r'(<li class=")[^"]*("><a href="(?:\.\./)*)blog\.html">Блог</a></li>', r'\1\2porady.html">Поради</a></li>', s)

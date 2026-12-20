@@ -62,7 +62,7 @@ UA_MONTHS = {'січня': 1, 'лютого': 2, 'березня': 3, 'квіт�
 LISTING_DESC = {
     'news.html': 'Новини REFCO: нові інструменти для HVAC/R, виставки, нагороди й події компанії. ' + CONTACT_TAIL,
     'porady.html': 'Поради майстру: вакуумування, пошук витоків, заправка холодоагенту, монтаж і діагностика кондиціонерів та теплових насосів. Нова порада щовівторка. ' + CONTACT_TAIL,
-    'events.html': 'Виставки та події REFCO: Chillventa, ISH, AHR Expo, Mostra Convegno та інші, де можна побачити новинки REFCO наживо.',
+    'events.html': 'Події та виставки публікуються в розділі «Новини».',
     'downloads.html': 'Каталоги, інструкції з експлуатації, листівки й технічна документація REFCO для завантаження. ' + CONTACT_TAIL,
 }
 
@@ -558,7 +558,7 @@ def site_files(data):
     L += [f'- [{d["title"]}]({d["url"]})' for d in sorted(info, key=lambda x: x['rel'])
           if d['rel'] not in order and d['rel'] not in ('imprint.html', 'agb.html', 'privacy-policy.html')]
     L += ['', '## Необов\'язково', '',
-          f'- [Новини]({BASE}news.html)', f'- [Події]({BASE}events.html)',
+          f'- [Новини]({BASE}news.html)',
           f'- [Вихідні дані]({BASE}imprint.html)', f'- [Умови продажу]({BASE}agb.html)',
           f'- [Політика конфіденційності]({BASE}privacy-policy.html)',
           f'- [Мапа сайту]({BASE}sitemap.xml)', '']
