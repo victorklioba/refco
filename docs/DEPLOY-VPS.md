@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/victorklioba/refco/main/deploy/inst
   | sudo DOMAIN=refco.com.ua EMAIL=you@example.com AUTO_UPDATE=1 bash
 ```
 
-`refco.com.ua` і `you@example.com` замінити на свої. E-mail потрібен Let's Encrypt для листів про закінчення сертифіката. `AUTO_UPDATE=1` вмикає щогодинне оновлення сайту з GitHub, без нього сайт оновлюється лише вручну.
+`refco.com.ua` і `you@example.com` замінити на свої. E-mail потрібен Let's Encrypt для листів про закінчення сертифіката. `AUTO_UPDATE=1` вмикає оновлення кожні 5 хвилин сайту з GitHub, без нього сайт оновлюється лише вручну.
 
 ### Варіант Б: без домену, за IP (для перевірки)
 
@@ -43,7 +43,7 @@ curl -fsSL https://raw.githubusercontent.com/victorklioba/refco/main/deploy/inst
 | `DOMAIN` | домен без `www` |
 | `EMAIL` | e-mail для Let's Encrypt |
 | `WWW=0` | не підключати `www.домен` |
-| `AUTO_UPDATE=1` | щогодинне оновлення з GitHub (`/etc/cron.d/refco-update`) |
+| `AUTO_UPDATE=1` | оновлення кожні 5 хвилин з GitHub (`/etc/cron.d/refco-update`) |
 | `BRANCH` | гілка, з якої публікувати (за замовчуванням `main`) |
 
 ## 2. Оновлення сайту
@@ -74,7 +74,7 @@ ssh root@IP_СЕРВЕРА 'sudo refco-update'
 
 Альтернатива на сервері (якщо сертифікат ставив certbot через install.sh): `sudo refco-update && sudo DOMAIN=refco.com.ua EMAIL=you@example.com bash /opt/refco/deploy/install.sh` перезапише конфігурацію Nginx і знову підключить наявний сертифікат.
 
-## 4. Що де лежить## 4. Що де лежить на сервері
+## 4. Що де лежить на сервері
 
 | Шлях | Що це |
 |---|---|
@@ -97,7 +97,7 @@ sudo certbot certificates                  # стан сертифіката
 
 - **Certbot: "Timeout during connect" або "NXDOMAIN"**: DNS ще не вказує на сервер або закритий порт 80. Перевірити `A`-записи, почекати оновлення DNS, повторити команду встановлення.
 - **Відкривається сторінка "Welcome to nginx"**: у DNS домен вказує на сервер, але в команді не було `DOMAIN=`. Повторити варіант А.
-- **403 Forbidden**: `sudo refco-update` (виставить власника `www-data` і перекопіює файли).
+- **403 Forbidden**: `sudo refco-update` (перекопіює файли й виставить права).
 - **На сервері вже є інший сайт**: скрипт не чіпає інші конфігурації Nginx (стандартну `default` прибирає лише у варіанті без домену).
 
 ## 6. Альтернатива: звичайний хостинг без SSH
@@ -107,3 +107,18 @@ sudo certbot certificates                  # стан сертифіката
 ## Адмінка з входом за логіном і паролем
 
 Після встановлення сайту: `deploy/admin-auth/setup.sh`, кроки в [ADMIN.md](ADMIN.md#вхід-за-логіном-і-паролем-основний-спосіб).
+
+## Безпека
+
+Після змін у `deploy/` на сервері потрібно один раз виконати (cron оновлює лише сам сайт):
+
+```bash
+sudo refco-update && sudo bash /opt/refco/deploy/harden.sh
+```
+
+Скрипт робить копію конфігу Nginx, вносить зміни, перевіряє `nginx -t` і в разі помилки повертає все назад.
+
+- **Заголовки** (HSTS, Content-Security-Policy, nosniff, X-Frame-Options, Permissions-Policy): `deploy/nginx/refco-headers.inc`. Щоб вбудувати відео чи скрипт з нового сервісу, спершу додати його адресу в CSP.
+- **Справжні IP за Cloudflare**: `deploy/nginx/refco-realip.inc`, інакше блокування входу спрацьовує на адреси Cloudflare, спільні для всіх.
+- **Код з репозиторію не виконується від root**: `refco-update` запускає `indexnow.py` від користувача `refco-sync` без прав.
+- **Гілка за замовчуванням на GitHub має бути `main`**: інакше розклад `cms-build.yml` (автопублікація порад) не запускається.

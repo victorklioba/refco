@@ -3,6 +3,7 @@
 # Після install.sh доступний як команда: sudo refco-update
 # --no-fetch  лише скопіювати вже завантажений код у веб-теку
 set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin  # у cron короткий PATH
 
 SRC="${SRC:-/opt/refco}"
 WEB="${WEB:-/var/www/refco}"
@@ -19,15 +20,29 @@ fi
 
 mkdir -p "$WEB"
 # У веб-теку потрапляє лише сам сайт: без git, службових скриптів і документації.
-rsync -a --delete \
-  --exclude='.git' --exclude='.nojekyll' --exclude='tools/' \
-  --exclude='deploy/' --exclude='docs/' --exclude='README.md' --exclude='CNAME' \
+# Символічні посилання не копіюються: через них можна було б віддати назовні файли сервера.
+rsync -a --no-links --delete --delete-excluded \
+  --exclude='.git' --exclude='.github' --exclude='.gitignore' --exclude='/content/' --exclude='.nojekyll' --exclude='/tools/' \
+  --exclude='/deploy/' --exclude='/docs/' --exclude='README.md' --exclude='CNAME' \
   "$SRC/" "$WEB/"
-chown -R www-data:www-data "$WEB" 2>/dev/null || true
+# Nginx лише читає сайт, писати у веб-теку може тільки root
+chown -R root:root "$WEB"
+chmod -R u=rwX,go=rX "$WEB"
+
+# Код з репозиторію не запускається від root: редактор адмінки чи витік токена бота
+# не мають давати доступ до сервера. Тому окремий користувач без прав.
+RUN_AS=refco-sync
+STATE=/var/lib/refco
+if ! id "$RUN_AS" >/dev/null 2>&1; then
+  useradd --system --no-create-home --shell /usr/sbin/nologin "$RUN_AS"
+fi
+install -d -m 755 -o "$RUN_AS" "$STATE"
+chown -R "$RUN_AS" "$STATE"
 
 # Повідомити Bing/IndexNow про нові й змінені сторінки (вимкнути: INDEXNOW=0)
 if [ "${INDEXNOW:-1}" = "1" ] && command -v python3 >/dev/null; then
-  python3 "$SRC/tools/seo/indexnow.py" --web "$WEB" || true
+  (cd / && runuser -u "$RUN_AS" -- env -i PATH=/usr/bin:/bin LANG=C.UTF-8 \
+    timeout 120 python3 -I "$SRC/tools/seo/indexnow.py" --web "$WEB") || true
 fi
 
 echo "$(date '+%F %T') оновлено до $(git -C "$SRC" log -1 --format='%h %s' | cut -c1-90)"

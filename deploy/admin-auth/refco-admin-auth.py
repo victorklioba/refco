@@ -13,7 +13,7 @@ auth_request на /admin-auth/check (deploy/admin-auth/nginx-admin.conf).
     sudo refco-admin-passwd del <логін>     прибрати
     sudo refco-admin-passwd list
 Сесія: підписаний HMAC-SHA256 cookie на 7 днів; зміна пароля чи видалення користувача
-одразу завершує його сесії. Після 5 невдалих спроб з однієї IP-адреси або для одного
+одразу завершує його сесії. Після 5 невдалих спроб з однієї IP-адреси або 30 для одного
 логіна вхід блокується на 15 хвилин.
 """
 import base64
@@ -23,6 +23,7 @@ import hmac
 import html
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -36,10 +37,13 @@ USERS = os.path.join(ETC, 'admin-users.json')
 SECRET = os.path.join(ETC, 'admin-auth.secret')
 ADDR = os.environ.get('REFCO_ADMIN_ADDR', '127.0.0.1')
 PORT = int(os.environ.get('REFCO_ADMIN_PORT', '4181'))
-COOKIE = 'refco_admin'
+COOKIE = '__Host-refco_admin'  # браузер приймає лише Secure, Path=/ і без Domain
 TTL = 7 * 24 * 3600
-MAX_FAILS, LOCK = 5, 15 * 60
+MAX_FAILS, LOCK = 5, 15 * 60  # з однієї IP-адреси
+MAX_USER_FAILS = 30  # на один логін з усіх адрес: більше, щоб чужі спроби не блокували адміна
 SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
+
+LOGIN_RE = re.compile(r'[a-z0-9._@-]{1,64}')
 
 _fails = {}
 _lock = threading.Lock()
@@ -136,15 +140,17 @@ def blocked(*keys):
 
 
 def note_fail(*keys):
+    """Counts an attempt. Called before the password check, so parallel guesses cannot slip past."""
     now = time.time()
     with _lock:
         if len(_fails) > 10000:  # forget stale entries
-            for k in [k for k, (n, u) in _fails.items() if u < now]:
+            for k in [k for k, (n, u) in _fails.items() if u and u < now or not u and n < 3]:
                 del _fails[k]
         for k in keys:
             n, until = _fails.get(k, (0, 0))
             n = 1 if until and until < now else n + 1
-            _fails[k] = (0, now + LOCK) if n >= MAX_FAILS else (n, 0)
+            limit = MAX_USER_FAILS if k.startswith('user:') else MAX_FAILS
+            _fails[k] = (0, now + LOCK) if n >= limit else (n, 0)
 
 
 def clear_fails(*keys):
@@ -174,6 +180,8 @@ button:hover{background:#2a5a52}.err{background:#fdecea;color:#9b1c1c;border-rad
 
 def safe_rd(rd):
     rd = rd or '/admin/'
+    if not re.fullmatch(r'[\x21-\x7e]+', rd):  # CR/LF у Location дали б чужі заголовки
+        return '/admin/'
     parts = urlsplit(rd)
     if parts.scheme or parts.netloc or not rd.startswith('/admin/') or '\\' in rd:
         return '/admin/'
@@ -183,6 +191,7 @@ def safe_rd(rd):
 class Handler(BaseHTTPRequestHandler):
     server_version = 'refco-admin-auth'
     sys_version = ''
+    timeout = 15  # повільні з'єднання не займають потоки
 
     def log_message(self, fmt, *args):
         sys.stderr.write('%s %s\n' % (self.client_ip(), fmt % args))
@@ -199,6 +208,8 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in headers:
             self.send_header(k, v)
         self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         if self.command != 'HEAD':
@@ -209,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
                 .replace('{{login}}', html.escape(login)))
         self.send(code, body.encode(), [('Content-Type', 'text/html; charset=utf-8'),
                                         ('X-Frame-Options', 'DENY'),
-                                        ('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")])
+                                        ('Content-Security-Policy', "default-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")])
 
     def do_GET(self):
         url = urlsplit(self.path)
@@ -233,7 +244,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if urlsplit(self.path).path != '/admin-auth/login':
             return self.send(404)
-        n = min(int(self.headers.get('Content-Length') or 0), 4096)
+        origin = self.headers.get('Origin')  # форма з чужого сайту
+        if origin and urlsplit(origin).netloc != self.headers.get('Host'):
+            return self.send(403)
+        try:
+            n = max(0, min(int(self.headers.get('Content-Length') or 0), 4096))
+        except ValueError:
+            return self.send(400)
         form = parse_qs(self.rfile.read(n).decode('utf-8', 'replace'))
         login = (form.get('login') or [''])[0].strip().lower()
         pw = (form.get('password') or [''])[0]
@@ -242,9 +259,9 @@ class Handler(BaseHTTPRequestHandler):
         keys = ('ip:' + ip, 'user:' + login)
         if blocked(*keys):
             return self.page(429, '<div class="err">Забагато невдалих спроб. Спробуйте через 15 хвилин.</div>', rd, login)
+        note_fail(*keys)
         stored = load_users().get(login)
         if not check_password(pw, stored or _DUMMY) or not stored:
-            note_fail(*keys)
             self.log_message('login failed for %r', login)
             return self.page(401, '<div class="err">Неправильний логін або пароль.</div>', rd, login)
         clear_fails(*keys)
@@ -280,8 +297,8 @@ def cli(argv):
         save_users(users)
         print(f'Користувача {login} прибрано, його сесії завершено')
         return 0
-    if not login or any(c in login for c in '|: \t'):
-        print('Логін без пробілів, «|» і «:»')
+    if not LOGIN_RE.fullmatch(login):
+        print('Логін: латинські літери, цифри та . _ @ - (до 64 символів)')
         return 2
     pw = os.environ.get('REFCO_ADMIN_PASSWORD') or getpass.getpass(f'Пароль для {login}: ')
     if 'REFCO_ADMIN_PASSWORD' not in os.environ and pw != getpass.getpass('Ще раз: '):

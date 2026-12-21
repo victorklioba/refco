@@ -2,7 +2,7 @@
 # Вхід в адмінку https://ДОМЕН/admin/ за логіном і паролем.
 # Запускати на VPS після deploy/install.sh. Повторний запуск безпечний (оновлює налаштування).
 #
-#   sudo GITHUB_TOKEN=github_pat_... ADMIN_LOGIN=andy bash /opt/refco/deploy/admin-auth/setup.sh
+#   sudo GITHUB_TOKEN=github_pat_... ADMIN_LOGIN=логін bash /opt/refco/deploy/admin-auth/setup.sh
 #
 # Змінні:
 #   GITHUB_TOKEN  fine-grained токен GitHub лише на репозиторій refco, Contents: Read and write.
@@ -68,6 +68,15 @@ ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
 ReadOnlyPaths=$ETC
+CapabilityBoundingSet=
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryMax=256M
 
 [Install]
 WantedBy=multi-user.target
@@ -85,6 +94,18 @@ map "" \$refco_github_token {
 upstream refco_github_api {
     server api.github.com:443;
     keepalive 4;
+}
+# що адмінці дозволено робити через REST API GitHub (0 = дозволено)
+map "\$request_method:\$uri" \$refco_gh_deny {
+    default 1;
+    "~^(GET|HEAD):" 0;
+    "~^POST:/admin-api/github/api/v3/repos/victorklioba/refco/(git/(blobs|trees|commits)|dispatches)\$" 0;
+    "~^PATCH:/admin-api/github/api/v3/repos/victorklioba/refco/git/refs/heads/main\$" 0;
+}
+# шлях до GitHub без змін: \$1 у rewrite кодує його повторно (%3A -> %253A)
+map \$request_uri \$refco_gh_path {
+    default "";
+    "~^/admin-api/github/api/v3(?<refco_gh_p>/repos/victorklioba/refco(?:/[^?]*)?)(?:\?|\$)" \$refco_gh_p;
 }
 # ліміт лише на надсилання форми входу (POST), не на її відкриття
 map \$request_method \$refco_admin_login_key {
