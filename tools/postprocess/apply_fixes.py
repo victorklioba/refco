@@ -19,11 +19,14 @@ What it does for every *.html page:
      build/js/ua-filters.js filters the cards in the browser. refco.ch's own filter for
      ValveHandleConnector1 returns nothing, so its ids were taken from our product spec tables.
   7. Translates the leftover English spec value "No" (379 pages) to "Ні".
+  8. Runs apply_shop.py: order buttons, search, product descriptions, documents, related products.
 """
 import json
 import os
 import re
 import subprocess
+
+import apply_shop
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FILTERS = json.load(open(os.path.join(os.path.dirname(__file__), 'filters.json'), encoding='utf-8'))
@@ -116,6 +119,7 @@ def main():
     files = [f for f in files if f and not f.startswith(('tools/', 'admin/', 'content/'))]
     changed = sum(process(f) for f in files)
     print(f'pages: {len(files)}, changed: {changed}')
+    apply_shop.apply(files)
 
 
 if __name__ == '__main__':
