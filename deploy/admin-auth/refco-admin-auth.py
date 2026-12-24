@@ -7,6 +7,9 @@ auth_request на /admin-auth/check (deploy/admin-auth/nginx-admin.conf).
     /admin-auth/login    форма входу (GET), перевірка пароля (POST)
     /admin-auth/logout   вихід
     /admin-auth/check    202 + X-Auth-User, якщо сесія дійсна, інакше 401
+    /admin-auth/gql      перевірка запиту адмінки до GraphQL API GitHub (лише через Nginx):
+                         читати можна все, а змінювати лише файли контенту й завантаження
+                         в гілці main; дозволений запит Nginx сам передає на GitHub
 
 Користувачі: /etc/refco/admin-users.json, паролі як scrypt-хеші. Керування:
     sudo refco-admin-passwd add <логін>     додати або змінити пароль
@@ -45,8 +48,24 @@ SCRYPT = dict(n=2 ** 14, r=8, p=1, dklen=32)
 
 LOGIN_RE = re.compile(r'[a-z0-9._@-]{1,64}')
 
+# Що адмінка може змінювати в репозиторії. Усе інше (скрипти, готові сторінки, налаштування
+# сервера) змінюється лише через git, тож викрадений пароль адміна не дає доступу до сервера.
+REPO = os.environ.get('REFCO_ADMIN_REPO', 'victorklioba/refco').lower()
+BRANCH = os.environ.get('REFCO_ADMIN_BRANCH', 'main')
+MAX_BODY = 45 * 1024 * 1024  # Nginx приймає до 40 МБ
+MAX_JSON = 1024 * 1024       # один файл контенту
+# завантаження: фото, відео, документи, архіви. Без html/js; SVG віддається з забороною скриптів
+# (deploy/nginx/refco-uploads.inc)
+UPLOAD_EXT = {'jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'svg', 'ico', 'pdf', 'mp4', 'webm', 'mp3',
+              'zip', '7z', 'rar', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt', 'csv'}
+UPLOAD_DIRS = ('build/uploads/', 'downloads/files/')
+CONTENT_RE = re.compile(r'content/[a-z0-9][a-z0-9_-]*/[^\W_][\w.-]*\.json')
+SEGMENT_BAD = re.compile(r'[\x00-\x1f\x7f\\<>:"|?*]')
+PROTECTED_DIRS = ('content/settings/', 'content/pages/')  # файли з фіксованими іменами не видаляються
+
 _fails = {}
 _lock = threading.Lock()
+_big = threading.Lock()  # великі завантаження перевіряються по одному, щоб не вичерпати пам'ять
 
 
 # ------------------------------------------------------------------ storage
@@ -159,6 +178,198 @@ def clear_fails(*keys):
             _fails.pop(k, None)
 
 
+# ------------------------------------------------------------------ GitHub GraphQL filter
+
+class Denied(Exception):
+    """The request must not reach GitHub; the text is shown to the editor."""
+
+
+def check_path(path, deleting=False):
+    """A repository path the admin may write: content JSON, uploaded media, own download files."""
+    if not isinstance(path, str) or not 0 < len(path) <= 300:
+        raise Denied('некоректний шлях до файлу')
+    parts = path.split('/')
+    if any(not p or p.startswith('.') or p.endswith(('.', ' ')) or SEGMENT_BAD.search(p) for p in parts):
+        raise Denied(f'недопустимий шлях «{path}»')
+    if CONTENT_RE.fullmatch(path):
+        if deleting and path.startswith(PROTECTED_DIRS):
+            raise Denied(f'файл «{path}» не можна видаляти')
+        return 'content'
+    if path.startswith(UPLOAD_DIRS):
+        ext = parts[-1].rsplit('.', 1)[-1].lower() if '.' in parts[-1] else ''
+        if ext not in UPLOAD_EXT:
+            raise Denied(f'файли типу «.{ext}» завантажувати не можна')
+        return 'upload'
+    raise Denied(f'адмінка не може змінювати «{path}»')
+
+
+def _keys(obj, name, required, optional=()):
+    if not isinstance(obj, dict):
+        raise Denied(f'некоректне поле {name}')
+    extra = set(obj) - set(required) - set(optional)
+    missing = set(required) - set(obj)
+    if extra or missing:
+        raise Denied(f'некоректне поле {name}')
+    return obj
+
+
+def check_commit(inp):
+    """Validates CreateCommitOnBranchInput; returns (added paths, deleted paths)."""
+    _keys(inp, 'input', ('branch', 'fileChanges', 'message', 'expectedHeadOid'), ('clientMutationId',))
+    branch = _keys(inp['branch'], 'branch', ('repositoryNameWithOwner', 'branchName'))
+    if not all(isinstance(v, str) for v in branch.values()):
+        raise Denied('некоректне поле branch')
+    if branch['repositoryNameWithOwner'].lower() != REPO:
+        raise Denied('інший репозиторій')
+    if branch['branchName'] not in (BRANCH, 'refs/heads/' + BRANCH):
+        raise Denied('інша гілка')
+    if not isinstance(inp['expectedHeadOid'], str) or not re.fullmatch(r'[0-9a-f]{40}', inp['expectedHeadOid']):
+        raise Denied('некоректне поле expectedHeadOid')
+    msg = _keys(inp['message'], 'message', ('headline',), ('body',))
+    if not all(isinstance(v, str) and len(v) <= 5000 for v in msg.values()):
+        raise Denied('некоректне поле message')
+    changes = _keys(inp['fileChanges'], 'fileChanges', (), ('additions', 'deletions'))
+    # GraphQL turns a single object into a list of one, so anything but a list or null is refused
+    additions, deletions = ([] if changes.get(k) is None else changes[k] for k in ('additions', 'deletions'))
+    if not isinstance(additions, list) or not isinstance(deletions, list):
+        raise Denied('некоректне поле fileChanges')
+    added, deleted = [], []
+    for item in additions:
+        _keys(item, 'additions', ('path', 'contents'))
+        if not isinstance(item['contents'], str):
+            raise Denied('некоректне поле contents')
+        if check_path(item['path']) == 'content':
+            try:
+                if len(item['contents']) > MAX_JSON * 4 // 3 + 4:
+                    raise ValueError
+                data = json.loads(base64.b64decode(item['contents'], validate=True).decode('utf-8'))
+                if not isinstance(data, dict):
+                    raise ValueError
+            except (ValueError, RecursionError):
+                raise Denied(f'«{item["path"]}» має бути файлом JSON до 1 МБ') from None
+        added.append(item['path'])
+    for item in deletions:
+        _keys(item, 'deletions', ('path',))
+        check_path(item['path'], deleting=True)
+        deleted.append(item['path'])
+    if not added and not deleted:
+        raise Denied('порожня зміна')
+    return added, deleted
+
+
+_GQL_TOKEN = re.compile(r'''
+    (?P<skip>[\ufeff\t\n\r\x20,]+|\#[^\n\r]*)
+  | (?P<name>[_A-Za-z][_0-9A-Za-z]*)
+  | (?P<bstr>"""(?:\\"""|\\(?!""")|[^"\\]|"(?!""))*""")
+  | (?P<str>"(?:[^"\\\n\r]|\\[^\n\r])*")
+  | (?P<num>-?[0-9][0-9A-Za-z.+-]*)
+  | (?P<punct>\.\.\.|[!$&()\[\]{}:=@|])
+''', re.X)
+
+
+def gql_tokens(query):
+    out, pos = [], 0
+    while pos < len(query):
+        m = _GQL_TOKEN.match(query, pos)
+        if not m:
+            raise Denied('некоректний запит GraphQL')
+        if m.lastgroup != 'skip':
+            out.append((m.lastgroup, m.group()))
+        pos = m.end()
+    return out
+
+
+def _block_end(toks, i):
+    """toks[i] is '{'; returns the index just after the matching '}'."""
+    depth = 0
+    for j in range(i, len(toks)):
+        if toks[j] == ('punct', '{'):
+            depth += 1
+        elif toks[j] == ('punct', '}'):
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    raise Denied('некоректний запит GraphQL')
+
+
+def check_graphql(query, variables):
+    """Read-only queries pass. The only mutation allowed is createCommitOnBranch whose whole input
+    comes from one variable, so the paths it touches can be checked. Returns None for a query,
+    (added, deleted) for a commit."""
+    if not isinstance(query, str) or len(query) > 1024 * 1024:
+        raise Denied('некоректний запит GraphQL')
+    toks = gql_tokens(query)
+    ops, fragments, i = [], 0, 0
+    while i < len(toks):
+        kind, text = toks[i]
+        if (kind, text) == ('punct', '{'):
+            op, j = 'query', i
+        elif kind == 'name' and text in ('query', 'mutation', 'subscription', 'fragment'):
+            op, j, depth = text, i + 1, 0
+            while j < len(toks) and not (depth == 0 and toks[j] == ('punct', '{')):
+                depth += {'(': 1, ')': -1}.get(toks[j][1], 0) if toks[j][0] == 'punct' else 0
+                j += 1
+            if j >= len(toks):
+                raise Denied('некоректний запит GraphQL')
+        else:
+            raise Denied('некоректний запит GraphQL')
+        end = _block_end(toks, j)
+        if op == 'fragment':
+            fragments += 1
+        else:
+            ops.append((op, i, j, end))
+        i = end
+    if len(ops) != 1:
+        raise Denied('у запиті має бути одна операція')
+    op, i, j, end = ops[0]
+    if op == 'query':
+        return None
+    if op != 'mutation' or fragments:
+        raise Denied('ця дія в адмінці не дозволена')
+    head = toks[i + 1:j]
+    if head and head[0][0] == 'name':  # operation name
+        head = head[1:]
+    if (len(head) != 7 or head[2][0] != 'name' or [t for _, t in head[:2] + head[3:]] !=
+            ['(', '$', ':', 'CreateCommitOnBranchInput', '!', ')']):
+        raise Denied('ця дія в адмінці не дозволена')
+    var = head[2][1]
+    k = j + 1
+    if toks[k][0] == 'name' and toks[k + 1] == ('punct', ':'):  # alias
+        k += 2
+    want = [('name', 'createCommitOnBranch'), ('punct', '('), ('name', 'input'), ('punct', ':'),
+            ('punct', '$'), ('name', var), ('punct', ')'), ('punct', '{')]
+    if toks[k:k + 8] != want or _block_end(toks, k + 7) != end - 1:
+        raise Denied('ця дія в адмінці не дозволена')
+    if not isinstance(variables, dict) or set(variables) != {var}:
+        raise Denied('некоректні змінні запиту')
+    return check_commit(variables[var])
+
+
+def _no_dups(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError('duplicate key')
+        out[k] = v
+    return out
+
+
+def _no_const(name):
+    raise ValueError(name)
+
+
+def check_request(text):
+    """text: the JSON body of a GraphQL request, exactly as Nginx will send it on to GitHub.
+    Parsed strictly (no duplicate keys, no unknown top-level keys), so that GitHub cannot
+    read the same bytes differently from this check."""
+    try:
+        doc = json.loads(text, object_pairs_hook=_no_dups, parse_constant=_no_const)
+    except (ValueError, RecursionError):
+        raise Denied('некоректний JSON') from None
+    _keys(doc, 'запиту', ('query',), ('variables',))
+    return check_graphql(doc['query'], doc.get('variables'))
+
+
 # ------------------------------------------------------------------ page
 
 PAGE = '''<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -241,8 +452,50 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
+    def json(self, code, message):
+        body = json.dumps({'message': message}, ensure_ascii=False).encode()
+        self.send(code, body, [('Content-Type', 'application/json; charset=utf-8')])
+
+    def gql(self):
+        """Nginx sends every GraphQL request of the admin here first. If it is allowed, the answer
+        is an internal redirect and Nginx forwards the very same body to GitHub with the bot token."""
+        user = self.session()
+        if not user:
+            return self.json(401, 'Сеанс завершився: оновіть сторінку адмінки й увійдіть знову')
+        if (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() != 'application/json':
+            return self.json(415, 'Очікується JSON')
+        try:
+            n = int(self.headers.get('Content-Length') or '')
+        except ValueError:
+            return self.json(411, 'Потрібен заголовок Content-Length')
+        if not 0 < n <= MAX_BODY:
+            return self.json(413, 'Завеликий запит: файл має бути до 25 МБ')
+        try:
+            with _big if n > MAX_JSON else threading.Lock():
+                body = self.rfile.read(n)
+                if len(body) != n:
+                    return self.json(400, 'Неповний запит')
+                text = body.decode('utf-8')
+                del body
+                commit = check_request(text)
+                del text
+        except UnicodeDecodeError:
+            return self.json(400, 'Некоректне кодування запиту')
+        except Denied as e:
+            self.log_message('denied for %r: %s', user, e)
+            return self.json(403, f'Адмінка може змінювати лише контент сайту: {e}.')
+        if commit:
+            self.log_message('commit by %r: changed %r, deleted %r', user, commit[0], commit[1])
+        self.send_response(200)
+        self.send_header('X-Accel-Redirect', '@refco_gh_graphql')
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
     def do_POST(self):
-        if urlsplit(self.path).path != '/admin-auth/login':
+        path = urlsplit(self.path).path
+        if path == '/admin-auth/gql':
+            return self.gql()
+        if path != '/admin-auth/login':
             return self.send(404)
         origin = self.headers.get('Origin')  # форма з чужого сайту
         if origin and urlsplit(origin).netloc != self.headers.get('Host'):

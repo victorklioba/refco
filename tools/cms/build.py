@@ -37,6 +37,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import blocks  # noqa: E402  (tools/cms/blocks.py)
+from sanitize import DATA_IMAGE, sanitize, url_scheme  # noqa: E402  (tools/cms/sanitize.py)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 CONTENT = os.path.join(ROOT, 'content')
@@ -66,6 +67,18 @@ def esc(s):
 def read(rel):
     with open(os.path.join(ROOT, rel), encoding='utf-8') as f:
         return f.read()
+
+
+OWNED = set()  # pages this script created earlier (tools/cms/state.json)
+
+
+def may_create(rel):
+    """An entry from the admin never replaces a page the generator did not create itself
+    (a page named "downloads" must not overwrite downloads.html and later delete it)."""
+    if rel in OWNED or not os.path.exists(os.path.join(ROOT, rel)):
+        return True
+    print(f'cms: {rel} already exists and is not managed by the admin, entry skipped', file=sys.stderr)
+    return False
 
 
 def write(rel, content):
@@ -126,7 +139,10 @@ def media(url, prefix):
     url = (url or '').strip()
     if not url:
         return ''
-    if re.match(r'^(https?:)?//', url) or url.startswith(('data:', 'mailto:', 'tel:', '#')):
+    scheme = url_scheme(url)
+    if scheme:  # javascript:, data:text/html and other schemes never reach a page
+        return url if scheme in ('http', 'https', 'mailto', 'tel') or DATA_IMAGE.fullmatch(url) else ''
+    if url.startswith(('//', '#')):
         return url
     return prefix + url.lstrip('/')
 
@@ -165,7 +181,7 @@ def md_inline(t, prefix):
     t = html.escape(t, quote=False)
 
     def img(m):
-        return f'<img alt="{m.group(1)}" src="{esc(media(html.unescape(m.group(2)), prefix))}" loading="lazy"/>'
+        return f'<img alt="{m.group(1).replace(chr(34), "&quot;")}" src="{esc(media(html.unescape(m.group(2)), prefix))}" loading="lazy"/>'
 
     def link(m):
         href = html.unescape(m.group(2)).strip()
@@ -187,6 +203,16 @@ def md_inline(t, prefix):
 
 
 def markdown(src, prefix=''):
+    """Text from the admin -> HTML. Raw HTML in the text is allowed, but only harmless tags and
+    attributes survive (tools/cms/sanitize.py): no scripts, event handlers or javascript: links."""
+    removed = []
+    out = sanitize(_markdown(src, prefix), removed)
+    if removed:
+        print(f'cms: removed unsafe HTML from a text: {", ".join(sorted(set(removed)))[:300]}', file=sys.stderr)
+    return out
+
+
+def _markdown(src, prefix=''):
     lines = (src or '').replace('\r\n', '\n').split('\n')
     out, para, i = [], [], 0
 
@@ -227,7 +253,7 @@ def markdown(src, prefix=''):
             while i < len(lines) and lines[i].strip().startswith('>'):
                 block.append(re.sub(r'^\s*>\s?', '', lines[i]))
                 i += 1
-            out.append(f'<blockquote>{markdown(chr(10).join(block), prefix)}</blockquote>')
+            out.append(f'<blockquote>{_markdown(chr(10).join(block), prefix)}</blockquote>')
             continue
         lm = re.match(r'^([-*+]|\d+[.)])\s+', st)
         if lm:
@@ -344,7 +370,7 @@ def company_blocks(c, prefix):
 
     icons = [('facebook', 'Facebook'), ('linkedin', 'Linkedin'), ('instagram', 'Instagram'), ('youtube', 'Youtube')]
     soc = c.get('socials') or {}
-    used = [(k, t) for k, t in icons if soc.get(k)]
+    used = [(k, t) for k, t in icons if url_scheme(str(soc.get(k) or '')) in ('http', 'https')]
     links = [f'<a class="uk-icon{" uk-margin-small-right" if i < len(used) - 1 else ""}" data-uk-icon="icon: ref-{k};" '
              f'href="{esc(soc[k])}" rel="noreferrer noopener" target="_blank" title="{t}"></a>' for i, (k, t) in enumerate(used)]
     # the heading is part of the block, so an empty socials list hides the whole line
@@ -641,7 +667,8 @@ HOME_LIMIT = 3
 
 
 def build_news(news):
-    items = sorted([n for n in news if published(n)], key=lambda n: str(n.get('date', '')), reverse=True)
+    items = sorted([n for n in news if published(n) and may_create(f'news/{n["_slug"]}.html')],
+                   key=lambda n: str(n.get('date', '')), reverse=True)
     files = []
     for n in items:
         rel, page = news_page(n)
@@ -739,7 +766,8 @@ def tip_page(n, others, phone):
 
 def build_tips(tips, phone):
     now = kyiv_now()
-    items = sorted([n for n in tips if tip_live(n, now)], key=lambda n: str(n.get('date', '')), reverse=True)
+    items = sorted([n for n in tips if tip_live(n, now) and may_create(f'porady/{n["_slug"]}.html')],
+                   key=lambda n: str(n.get('date', '')), reverse=True)
     files = []
     for i, n in enumerate(items):
         others = (items[:i] + items[i + 1:])[:3]
@@ -803,6 +831,7 @@ def build_pages(fixed, extra):
 
 def main():
     state = load_json(STATE_PATH, {}) or {}
+    OWNED.update(state.get('generated') or [])
     company = load_json(os.path.join(CONTENT, 'settings', 'company.json'), {}) or {}
     if not company:
         print('content/settings/company.json missing', file=sys.stderr)
@@ -819,7 +848,10 @@ def main():
     extra = []
     for d in load_dir('pages-extra'):
         if published(d):
-            d['_file'] = re.sub(r'[^a-z0-9-]', '', d['_slug'].lower()) + '.html'
+            stem = re.sub(r'[^a-z0-9-]', '', d['_slug'].lower())
+            d['_file'] = stem + '.html'
+            if not stem or not may_create(d['_file']):
+                continue
             if d['_file'] in {'index.html', 'kontakty.html', 'news.html', 'partnery.html', 'porady.html', '404.html'} | {f['_file'] for f in fixed}:
                 continue
             extra.append(d)

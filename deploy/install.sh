@@ -20,7 +20,6 @@ AUTO_UPDATE="${AUTO_UPDATE:-0}"
 REPO="${REPO:-https://github.com/victorklioba/refco.git}"
 BRANCH="${BRANCH:-main}"
 SRC=/opt/refco
-WEB=/var/www/refco
 CONF=/etc/nginx/sites-available/refco
 
 [ "$(id -u)" -eq 0 ] || { echo "Запустіть через sudo"; exit 1; }
@@ -50,7 +49,7 @@ NAMES="_"
 if [ -n "$DOMAIN" ]; then
   NAMES="$DOMAIN"; [ "$WWW" = "1" ] && NAMES="$DOMAIN www.$DOMAIN"
 fi
-install -m 644 "$SRC/deploy/nginx/refco-headers.inc" "$SRC/deploy/nginx/refco-realip.inc" /etc/nginx/snippets/
+install -m 644 "$SRC"/deploy/nginx/refco-*.inc /etc/nginx/snippets/
 sed "s/__SERVER_NAME__/$NAMES/" "$SRC/deploy/nginx-refco.conf" > "$CONF"
 ln -sf "$CONF" /etc/nginx/sites-enabled/refco
 [ -z "$DOMAIN" ] && rm -f /etc/nginx/sites-enabled/default

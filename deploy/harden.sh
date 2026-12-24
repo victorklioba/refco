@@ -4,36 +4,54 @@
 #   sudo refco-update && sudo bash /opt/refco/deploy/harden.sh
 #
 # Що робить: оновлює команду refco-update, додає заголовки безпеки й справжні IP за Cloudflare,
-# переадресацію www, закриває /content/, оновлює сервіс входу в адмінку (якщо він встановлений).
+# переадресацію www, закриває /content/, знешкоджує скрипти в завантажених файлах, оновлює сервіс
+# входу в адмінку (якщо він встановлений).
 # Змінює наявний конфіг Nginx (рядки certbot лишаються), копія: /etc/nginx/sites-available/refco.bak-*
-# Якщо nginx -t не проходить, повертає попередні файли.
+# Якщо Nginx не приймає зміни, усі файли повертаються як були.
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 SRC="${SRC:-/opt/refco}"
 CONF=/etc/nginx/sites-available/refco
 SNIP=/etc/nginx/snippets
+INCS=(refco-headers.inc refco-realip.inc refco-uploads.inc)
 
 [ "$(id -u)" -eq 0 ] || { echo "Запустіть через sudo"; exit 1; }
 [ -f "$CONF" ] || { echo "Немає $CONF: спершу deploy/install.sh"; exit 1; }
 
 BAK="$CONF.bak-$(date +%s)"
 cp -p "$CONF" "$BAK"
+KEEP="$(mktemp -d)"
+trap 'rm -rf "$KEEP"' EXIT
 mkdir -p "$SNIP"
-install -m 644 "$SRC/deploy/nginx/refco-headers.inc" "$SRC/deploy/nginx/refco-realip.inc" "$SNIP/"
+for f in "${INCS[@]}"; do
+  if [ -f "$SNIP/$f" ]; then cp -p "$SNIP/$f" "$KEEP/$f"; fi
+done
+restore() {
+  cp -p "$BAK" "$CONF"
+  for f in "${INCS[@]}"; do
+    if [ -f "$KEEP/$f" ]; then cp -p "$KEEP/$f" "$SNIP/$f"; else rm -f "$SNIP/$f"; fi
+  done
+}
+for f in "${INCS[@]}"; do
+  install -m 644 "$SRC/deploy/nginx/$f" "$SNIP/$f"
+done
 
-python3 - "$CONF" <<'PY'
+if ! python3 - "$CONF" "${INCS[@]}" <<'PY'
 import re
 import sys
 
-path = sys.argv[1]
+path, incs = sys.argv[1], sys.argv[2:]
 s = open(path, encoding='utf-8').read()
 # старі заголовки -> один спільний файл
 s = re.sub(r'^[ \t]*add_header (?:X-Content-Type-Options|Referrer-Policy|X-Frame-Options)\b.*\n', '', s, flags=re.M)
-if 'refco-realip.inc' not in s:
-    s = re.sub(r'^([ \t]*)root /var/www/refco;',
-               r'\g<0>\n\1include /etc/nginx/snippets/refco-headers.inc;\n\1include /etc/nginx/snippets/refco-realip.inc;',
-               s, flags=re.M)
+# спільні файли одразу після root: вони мають стояти перед location для статичних файлів
+for inc in reversed(incs):
+    if inc not in s:
+        s = re.sub(r'^([ \t]*)root /var/www/refco;',
+                   lambda m: f'{m.group(0)}\n{m.group(1)}include /etc/nginx/snippets/{inc};', s, flags=re.M)
+if not all(inc in s for inc in incs):
+    sys.exit('У конфігу немає рядка "root /var/www/refco;": його змінювали вручну')
 s = re.sub(r'^([ \t]*)add_header Cache-Control "public";(?!\s*include)',
            r'\g<0>\n\1include /etc/nginx/snippets/refco-headers.inc;', s, flags=re.M)
 # www -> основний домен: ім'я з конфігу, а не з запиту
@@ -45,10 +63,15 @@ if '^www' not in s:
 s = s.replace('^/(tools|deploy|docs)/', '^/(tools|deploy|docs|content)/')
 open(path, 'w', encoding='utf-8').write(s)
 PY
+then
+  restore
+  echo "Конфіг Nginx не вдалося змінити, усе повернуто як було. Сайт працює як раніше."
+  exit 1
+fi
 
 if ! nginx -t; then
-  cp -p "$BAK" "$CONF"
-  echo "Nginx не прийняв зміни, повернуто попередній конфіг. Сайт працює як раніше."
+  restore
+  echo "Nginx не прийняв зміни, усе повернуто як було. Сайт працює як раніше."
   exit 1
 fi
 systemctl reload nginx

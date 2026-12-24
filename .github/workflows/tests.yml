@@ -1,0 +1,45 @@
+# Автотести безпеки після кожної зміни коду в main:
+#   - що адмінці дозволено зберігати в репозиторії (сервіс входу deploy/admin-auth);
+#   - чи вирізаються скрипти з текстів редактора (tools/cms/sanitize.py);
+#   - чи немає в публічному репозиторії токенів, ключів і символічних посилань;
+#   - чи закріплені Actions за комітом і чи коректні скрипти сервера.
+# Якщо щось зламано, запуск червоний і GitHub надсилає лист. Локально: python3 -m unittest discover -s tools/tests
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - 'tools/**'
+      - 'admin/**'
+      - 'build/uploads/**'
+      - 'downloads/files/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Unit tests
+        run: python3 -m unittest discover -s tools/tests -v
+      - name: Server scripts
+        run: |
+          python3 -m py_compile deploy/admin-auth/refco-admin-auth.py
+          for f in deploy/*.sh deploy/admin-auth/*.sh; do bash -n "$f"; done
+          shellcheck -S warning deploy/*.sh deploy/admin-auth/*.sh

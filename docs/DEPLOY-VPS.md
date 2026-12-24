@@ -116,9 +116,12 @@ sudo certbot certificates                  # стан сертифіката
 sudo refco-update && sudo bash /opt/refco/deploy/harden.sh
 ```
 
-Скрипт робить копію конфігу Nginx, вносить зміни, перевіряє `nginx -t` і в разі помилки повертає все назад.
+Скрипт робить копію конфігу Nginx, вносить зміни, перевіряє `nginx -t` і в разі помилки повертає всі файли як були (те саме робить `admin-auth/setup.sh`, якщо Nginx не приймає налаштування адмінки або сервіс входу не стартує). Повторний запуск безпечний.
 
 - **Заголовки** (HSTS, Content-Security-Policy, nosniff, X-Frame-Options, Permissions-Policy): `deploy/nginx/refco-headers.inc`. Щоб вбудувати відео чи скрипт з нового сервісу, спершу додати його адресу в CSP.
 - **Справжні IP за Cloudflare**: `deploy/nginx/refco-realip.inc`, інакше блокування входу спрацьовує на адреси Cloudflare, спільні для всіх.
+- **Завантажені файли без скриптів**: `deploy/nginx/refco-uploads.inc` віддає SVG і HTML з тек `build/uploads/` та `downloads/files/` із забороною скриптів (CSP `sandbox`).
+- **Адмінка змінює лише контент**: сервіс входу пропускає до GitHub тільки файли `content/**.json` і завантаження, решта отримує 403 (докладно в `docs/ADMIN.md`). Журнал збережень і відмов: `journalctl -u refco-admin-auth`.
+- **Автотести** (`tools/tests/`, workflow `Tests`): фільтр адмінки, очищення HTML, відсутність токенів і символічних посилань у репозиторії, закріплені Actions.
 - **Код з репозиторію не виконується від root**: `refco-update` запускає `indexnow.py` від користувача `refco-sync` без прав.
 - **Гілка за замовчуванням на GitHub має бути `main`**: інакше розклад `cms-build.yml` (автопублікація порад) не запускається.

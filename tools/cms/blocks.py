@@ -18,11 +18,19 @@ def esc(s):
     return html.escape(str(s or ''), quote=False).replace('"', '&quot;')
 
 
+SCHEMES = ('http', 'https', 'mailto', 'tel')
+
+
 def link(url, prefix):
+    """Address typed in the admin: a link to another site, a phone, an e-mail or a path on this site.
+    Anything else with a scheme (javascript:, data: ...) is dropped."""
     url = (url or '').strip()
     if not url:
         return ''
-    if re.match(r'^([a-z][a-z0-9+.-]*:|//|#)', url, re.I):
+    scheme = re.match(r'^([a-z][a-z0-9+.-]*):', re.sub(r'[\x00-\x20\x7f]+', '', url), re.I)
+    if scheme:
+        return url if scheme.group(1).lower() in SCHEMES else ''
+    if re.match(r'^(//|#)', url):
         return url
     if url.startswith('/'):
         url = url[1:]
