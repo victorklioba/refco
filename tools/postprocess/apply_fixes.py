@@ -19,7 +19,9 @@ What it does for every *.html page:
      build/js/ua-filters.js filters the cards in the browser. refco.ch's own filter for
      ValveHandleConnector1 returns nothing, so its ids were taken from our product spec tables.
   7. Translates the leftover English spec value "No" (379 pages) to "Ні".
-  8. Runs apply_shop.py: order buttons, search, product descriptions, documents, related products.
+  8. Headings: one visible <h1> on news.html and on the three promo pages (they had none),
+     and no empty <h1></h1> on the VAMP page. Looks stay the same (class ua-h1-plain in ua-shop.css).
+  9. Runs apply_shop.py: order buttons, search, product descriptions, documents, related products.
 """
 import json
 import os
@@ -93,6 +95,24 @@ def apply_filters(rel, s):
     return s
 
 
+PROMO_H1 = {'pages/full-assortment.html', 'pages/maximum-availability.html', 'pages/premium-swiss-quality.html'}
+NEWS_SPACER = ('<div class="uk-container uk-container-large uk-margin-xlarge-bottom tm-news"><div></div></div>'
+               '<div class="uk-container">')
+NEWS_H1 = '<div class="uk-container uk-margin-large-top"><h1 class="uk-margin-medium-bottom">Новини</h1>'
+
+
+def fix_headings(rel, s):
+    if '<h1' in s and '<h1></h1>' not in s:
+        return s
+    s = s.replace('<h1></h1>', '')
+    if rel in PROMO_H1:
+        s = re.sub(r'(<main\b[^>]*><div class="uk-section"><div class="uk-container">)<h2>(.*?)</h2>',
+                   r'\1<h1 class="ua-h1-plain">\2</h1>', s, count=1, flags=re.S)
+    elif rel == 'news.html':
+        s = s.replace(NEWS_SPACER, NEWS_H1, 1)
+    return s
+
+
 def process(rel):
     path = os.path.join(ROOT, rel)
     s = open(path, encoding='utf-8').read()
@@ -107,6 +127,7 @@ def process(rel):
     s = SDS_MAIL.sub(f'<a href="{pre}kontakty.html">до нас</a>', s)
     s = re.sub(r'>(\s*)No(\s*)<', r'>\1Ні\2<', s)
     s = apply_filters(rel, s)
+    s = fix_headings(rel, s)
     if s != o:
         open(path, 'w', encoding='utf-8').write(s)
         return True
