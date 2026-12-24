@@ -1,0 +1,59 @@
+# Моніторинг живого сайту кожні 30 хвилин: доступність, свіжість копії на сервері, вихід порад.
+# Проблема -> issue «Моніторинг: ...» у репозиторії (GitHub надсилає лист власнику).
+# Коли все знову працює, issue закривається саме.
+# УВАГА: GitHub запускає schedule лише з гілки за замовчуванням (main) і вимикає розклад,
+# якщо в репозиторії 60 днів не було змін. Щотижнева порада цьому запобігає.
+name: Monitor
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check live site
+        id: check
+        run: |
+          set +e
+          python3 tools/qa/monitor.py > report.txt 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat report.txt
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.check.outputs.code }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Моніторинг: проблема на сайті"
+          NUM=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" --json number,title \
+                --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ "$CODE" != "0" ]; then
+            { echo "Автоматична перевірка $(TZ=Europe/Kyiv date '+%d.%m.%Y %H:%M') за Києвом:"; echo; cat report.txt; echo; echo "Запуск: $RUN_URL"; } > body.md
+            if [ -z "$NUM" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md
+              exit 1  # червоний запуск лише в момент появи проблеми, щоб не засипати пошту кожні 30 хвилин
+            elif [ "$(date -u +%H)" = "06" ] && [ "$(date -u +%M)" -lt 30 ]; then
+              gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file body.md  # нагадування раз на добу
+            fi
+          elif [ -n "$NUM" ]; then
+            gh issue close "$NUM" --repo "$GITHUB_REPOSITORY" --comment "Усе знову працює: $(TZ=Europe/Kyiv date '+%d.%m.%Y %H:%M') за Києвом."
+          fi

@@ -20,6 +20,7 @@ Descriptions are capped at 160 characters and titles at ~70 (what Google shows);
 alt text and native lazy loading (except the logo and the first two images in <main>).
 """
 import datetime
+import hashlib
 import html
 import json
 import os
@@ -300,6 +301,26 @@ def event_ld(body, url, img, desc):
             'organizer': {'@type': 'Organization', 'name': 'REFCO Manufacturing Ltd.', 'url': 'https://www.refco.ch/'}}
 
 
+DUP_TITLES = set()
+
+
+def product_meta(body, base_t, with_art=False):
+    h1m = re.search(r'<h1[^>]*>(.*?)</h1>', body, re.S)
+    model = (text(h1m.group(1)) if h1m else '') or base_t
+    art = name = ''
+    pm = re.search(r'<h1[^>]*>.*?</h1>\s*<div><span class="uk-text-semibold">([^<]*)</span></div>\s*<div>.*?</div>\s*<div>(.*?)</div>', body, re.S)
+    if pm:
+        art = text(pm.group(1))
+        name = text(pm.group(2))
+    if not name:
+        lm = re.search(r'uk-container-xsmall"><div><p>(.*?)</p>', body, re.S)
+        name = trim(text(lm.group(1)), 160) if lm else ''
+    head = f'{model} (арт. {art})' if with_art and art else model
+    room = max(24, TITLE_MAX - len(SUFFIX) - len(head) - 3)
+    title = f'{head} - {trim(name, room)}' if name and name != model else head
+    return model, art, name, title
+
+
 def process(rel, generic_descs, data):
     path = os.path.join(ROOT, rel)
     s = open(path, encoding='utf-8').read()
@@ -325,16 +346,9 @@ def process(rel, generic_descs, data):
 
     model = name = art = ''
     if kind == 'product':
-        model = h1 or base_t
-        pm = re.search(r'<h1[^>]*>.*?</h1>\s*<div><span class="uk-text-semibold">([^<]*)</span></div>\s*<div>.*?</div>\s*<div>(.*?)</div>', body, re.S)
-        if pm:
-            art = text(pm.group(1))
-            name = text(pm.group(2))
-        if not name:
-            lm = re.search(r'uk-container-xsmall"><div><p>(.*?)</p>', body, re.S)
-            name = trim(text(lm.group(1)), 160) if lm else ''
-        room = max(24, TITLE_MAX - len(SUFFIX) - len(model) - 3)
-        title = f'{model} - {trim(name, room)}' if name and name != model else model
+        model, art, name, title = product_meta(body, base_t)
+        if title in DUP_TITLES and art:  # two products share a model name: tell them apart by article
+            title = product_meta(body, base_t, with_art=True)[3]
         lead = f'{model}' + (f' (арт. {art})' if art else '') + (f': {name.rstrip(".")}.' if name else '.')
         desc = fit(lead + ' Оригінал REFCO (Швейцарія).', SHORT_TAIL)
         page_title = title + SUFFIX
@@ -484,8 +498,14 @@ def process(rel, generic_descs, data):
     if s != orig:
         open(path, 'w', encoding='utf-8').write(s)
     data.append({'rel': rel, 'url': url, 'kind': kind, 'title': og_title, 'desc': desc,
-                 'h1': h1, 'depth': len(bc['itemListElement']) if bc else 0})
+                 'h1': h1, 'depth': len(bc['itemListElement']) if bc else 0, 'hash': content_hash(body)})
     return s != orig
+
+
+def content_hash(body):
+    """Fingerprint of what a visitor reads in <main>: <lastmod> moves only when it changes."""
+    m = re.search(r'<main\b.*?</main>', body, re.S)
+    return hashlib.sha1(text(m.group(0) if m else body).encode('utf-8')).hexdigest()[:12]
 
 
 def add_faq(body):
@@ -518,17 +538,31 @@ def write(rel, content):
 
 
 def site_files(data):
-    urls = ''.join(f'<url><loc>{esc(d["url"])}</loc><lastmod>{TODAY}</lastmod></url>\n'
-                   for d in sorted(data, key=lambda x: (x['url'] != BASE, x['url'])))
+    # <lastmod> per page: the date its own content last changed (tools/seo/sitemap-state.json).
+    # A new tip or news item must not move the date of all other pages: search engines stop
+    # trusting such a sitemap and IndexNow would resubmit the whole site every time.
+    st_path = os.path.join(os.path.dirname(__file__), 'sitemap-state.json')
+    state = json.load(open(st_path, encoding='utf-8')) if os.path.exists(st_path) else {}
     sm_old = os.path.join(ROOT, 'sitemap.xml')
-    if os.path.exists(sm_old):  # keep lastmod stable when the URL set did not change
-        prev = open(sm_old, encoding='utf-8').read()
-        if re.sub(r'<lastmod>[^<]*</lastmod>', '', prev) == re.sub(r'<lastmod>[^<]*</lastmod>', '',
-                '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n'):
-            urls = None
-    if urls is not None:
-        write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n'
-              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '</urlset>\n')
+    prev = {}
+    if os.path.exists(sm_old):  # first run without a state file: keep the dates already published
+        prev = dict(re.findall(r'<loc>([^<]+)</loc><lastmod>([^<]*)</lastmod>',
+                               open(sm_old, encoding='utf-8').read()))
+    new_state, lines = {}, []
+    for d in sorted(data, key=lambda x: (x['url'] != BASE, x['url'])):
+        old = state.get(d['rel'])
+        if old and old[0] == d['hash']:
+            mod = old[1]
+        elif old is None and esc(d['url']) in prev:
+            mod = prev[esc(d['url'])]
+        else:
+            mod = TODAY
+        new_state[d['rel']] = [d['hash'], mod]
+        lines.append(f'<url><loc>{esc(d["url"])}</loc><lastmod>{mod}</lastmod></url>\n')
+    write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n'
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(lines) + '</urlset>\n')
+    write(os.path.relpath(st_path, ROOT), '{\n' + ',\n'.join(
+        f'{json.dumps(k, ensure_ascii=False)}: {json.dumps(v)}' for k, v in sorted(new_state.items())) + '\n}\n')
 
     write('robots.txt', '# Search and AI crawlers are welcome\nUser-agent: *\nAllow: /\n'
           'Disallow: /tools/\nDisallow: /admin/\n\n' + f'Sitemap: {BASE}sitemap.xml\n')
@@ -607,6 +641,15 @@ def main():
             if m:
                 h1s[text(m.group(1))] = h1s.get(text(m.group(1)), 0) + 1
     GENERIC_CATS.update(k for k, n in h1s.items() if n > 1)
+    seen = {}
+    for rel in rels:
+        if classify(rel) == 'product':
+            pg = open(os.path.join(ROOT, rel), encoding='utf-8').read()
+            hd, _, bd = pg.partition('</head>')
+            tm = re.search(r'<title>(.*?)</title>', hd, re.S)
+            t = product_meta(bd, strip_brand(tm.group(1)) if tm else '')[3]
+            seen[t] = seen.get(t, 0) + 1
+    DUP_TITLES.update(t for t, n in seen.items() if n > 1)
     data, changed = [], 0
     for rel in rels:
         r = process(rel, generic, data)

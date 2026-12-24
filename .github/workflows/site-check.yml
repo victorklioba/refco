@@ -1,0 +1,37 @@
+# Перевіряє сайт після кожної зміни в main: усі внутрішні посилання, картинки, стилі й документи
+# мають вести на наявні файли. Якщо щось зламано, запуск червоний і GitHub надсилає лист.
+name: Site check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.html'
+      - 'build/**'
+      - 'downloads/**'
+      - 'tools/qa/**'
+      - '.github/workflows/site-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-check
+  cancel-in-progress: true
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check links
+        run: python3 tools/qa/check_links.py
+      - name: Check Python tools
+        run: python3 -m py_compile tools/cms/*.py tools/seo/*.py tools/postprocess/*.py tools/qa/*.py

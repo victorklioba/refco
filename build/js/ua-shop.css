@@ -58,3 +58,5 @@ body:has(.ua-bar){padding-bottom:72px}
 .tm-documents li>.uk-grid>.uk-width-1-5{width:auto}
 .tm-documents li>.uk-grid>.uk-grid-margin{margin-top:4px}
 }
+/* Page heading that keeps the look of the former <h2> (promo pages) */
+h1.ua-h1-plain{color:#1a1a1a;font-size:2.2222rem;font-weight:500;line-height:1.2857;margin-top:0}
