@@ -84,7 +84,7 @@ sudo refco-admin-passwd list
 - Конфігурація адмінки: `admin/config.yml` (колекції, поля, підписи українською). Схема перевіряється файлом `schema/sveltia-cms.json` з npm-пакета `@sveltia/cms`.
 - Генератор: `tools/cms/build.py` (Python 3.8+, без залежностей). Запуск локально:
   ```bash
-  python3 tools/cms/build.py && git add -A && python3 tools/postprocess/apply_fixes.py && python3 tools/seo/apply_seo.py
+  python3 tools/cms/build.py && git add -A && python3 tools/postprocess/apply_fixes.py && python3 tools/postprocess/switch_uikit.py && python3 tools/seo/apply_seo.py
   ```
 - Згенеровані фрагменти в HTML обгорнуті коментарями `<!--cms:назва-->...<!--/cms:назва-->` (`footer-contacts`, `socials`, `footer-pages`, `contacts`, `news`, `home-news`, `page`, `partners-page`, `slides`, `advantages`, `highlight`, `announce`, `downloads`; блоки сторінок: `tools/cms/blocks.py`). Не редагуйте вміст між ними вручну: його перезапише генератор.
 - `tools/cms/state.json`: попередні контакти (для заміни старого телефону/адреси) і список сторінок, які створив генератор (якщо запис видалили в адмінці, сторінку буде видалено).

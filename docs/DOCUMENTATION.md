@@ -29,6 +29,7 @@
 | `sitemap.xml`, `robots.txt`, `llms.txt`, `404.html` | Генеруються SEO-скриптом |
 | `tools/cms/` | Генератор сторінок з `content/` (запускати першим) |
 | `build/uploads/`, `build/vendor/leaflet/` | Фото з адмінки, бібліотека карти |
+| `build/vendor/uikit/`, `build/js/ua-app.js`, `build/js/ua-app.css` | UIkit 3.25.34 (меню, слайдери, вкладки, галерея), фірмові іконки `ref-*` і три власні компоненти сайту |
 | `.github/workflows/cms-build.yml` | Автоперебудова після змін в адмінці |
 | `tools/postprocess/` | Скрипт виправлень після перебудови сторінок, дані фільтрів |
 | `tools/seo/` | SEO-скрипт і його налаштування `config.json` |
@@ -49,6 +50,7 @@
    ```bash
    python3 tools/cms/build.py
    python3 tools/postprocess/apply_fixes.py
+   python3 tools/postprocess/switch_uikit.py
    python3 tools/seo/apply_seo.py
    ```
 4. Закомітити й запушити в `main`. GitHub Pages оновиться за 1-2 хвилини, VPS оновлюється командою `sudo refco-update` (або сам, якщо увімкнено автооновлення).
@@ -70,6 +72,8 @@
 - додає `rel="noopener noreferrer"` до зовнішніх посилань у новій вкладці;
 - виправляє шляхи з `/...`, які ламались у підтеці;
 - замінює e-mail REFCO Швейцарія на сторінку «Контакти», перекладає залишки «No».
+
+**`tools/postprocess/switch_uikit.py`** (після `apply_fixes.py`, безпечно повторювати): підключає на всіх сторінках UIkit з `build/vendor/uikit/` і `build/js/ua-app.js` та `ua-app.css` з позначкою версії `?v=`. Старий скомпільований бандл refco.ch (Vue 2, Algolia, Uppy, UIkit 3.15, 1 МБ) видалено. Оновити UIkit: `npm pack uikit`, скопіювати `dist/js/uikit.min.js` і `dist/js/uikit-icons.min.js` у `build/vendor/uikit/`, запустити скрипт і перевірити меню, слайдер, вкладки товару й галерею. Стилі сайту (`build/js/app.*.css`) зібрані під UIkit 3.15, розбіжності з новою версією закриває `ua-app.css`.
 
 **`tools/postprocess/apply_shop.py`** (викликається з `apply_fixes.py`): кнопки «Дізнатися ціну» й нижня панель на телефоні, пошук за артикулом (індекс `build/js/ua-search-index.json`), блоки «Для кого» та описи дрібних деталей, українські листівки в документах, сумісні товари, блок замовлення. Тексти редагуються в `tools/postprocess/shop_texts.json`, телефон береться з `content/settings/company.json`. Вставки стоять між маркерами `<!--shop:...-->`: вручну в HTML їх не правити.
 

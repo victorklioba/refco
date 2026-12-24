@@ -1,0 +1,23 @@
+/* REFCO Україна: узгодження стилів сайту (зібрані під UIkit 3.15) з UIkit 3.25 у build/vendor/uikit. */
+
+/* Елементи з data-uk-cover (картинки, відео, посилання на всю картку): у новому UIkit їх має
+   розтягувати CSS, а не скрипт. Вбудовані відео (iframe) UIkit і далі підганяє сам. */
+[data-uk-cover]:not(iframe), [uk-cover]:not(iframe) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  transform: none;
+}
+img[data-uk-cover], img[uk-cover], video[data-uk-cover], video[uk-cover] {
+  object-fit: cover;
+  object-position: center;
+}
+/* Посилання-накладка на всю картку: рівно в межах картки, хоч би що порахував скрипт */
+a[data-uk-cover], a[uk-cover] {
+  width: 100% !important;
+  height: 100% !important;
+}

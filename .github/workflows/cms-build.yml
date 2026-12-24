@@ -40,6 +40,7 @@ jobs:
           python3 tools/cms/build.py
           git add -A
           python3 tools/postprocess/apply_fixes.py
+          python3 tools/postprocess/switch_uikit.py
           python3 tools/seo/apply_seo.py
       - name: Commit
         run: |
