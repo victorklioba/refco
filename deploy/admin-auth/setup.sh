@@ -40,7 +40,8 @@ SNIP_ADMIN=/etc/nginx/snippets/refco-admin.conf
 SNIP_PROXY=/etc/nginx/snippets/refco-admin-github-proxy.inc
 KEEP="$(mktemp -d)"
 trap 'rm -rf "$KEEP"' EXIT
-TOUCHED=("$NGX_ADMIN" "$SNIP_ADMIN" "$SNIP_PROXY" "$SITE_CONF" "$APP")
+UNIT=/etc/systemd/system/refco-admin-auth.service
+TOUCHED=("$NGX_ADMIN" "$SNIP_ADMIN" "$SNIP_PROXY" "$SITE_CONF" "$APP" "$UNIT")
 for i in "${!TOUCHED[@]}"; do
   if [ -f "${TOUCHED[$i]}" ]; then cp -p "${TOUCHED[$i]}" "$KEEP/$i"; fi
 done
@@ -64,6 +65,7 @@ restore() {
   for i in "${!TOUCHED[@]}"; do
     if [ -f "$KEEP/$i" ]; then cp -p "$KEEP/$i" "${TOUCHED[$i]}"; else rm -f "${TOUCHED[$i]}"; fi
   done
+  systemctl daemon-reload || true
   if [ -f "$APP" ]; then
     systemctl restart refco-admin-auth || true
     service_ok || echo "Увага: сервіс входу не відповідає. Журнал: journalctl -u refco-admin-auth -n 30"
@@ -97,7 +99,7 @@ exec python3 $APP "\$@"
 EOF
 chmod 755 /usr/local/bin/refco-admin-passwd
 
-cat > /etc/systemd/system/refco-admin-auth.service <<EOF
+cat > "$UNIT" <<EOF
 [Unit]
 Description=Вхід в адмінку REFCO за логіном і паролем
 After=network.target
@@ -128,8 +130,7 @@ WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
 systemctl enable -q refco-admin-auth
-systemctl restart refco-admin-auth
-if ! service_ok; then
+if ! systemctl restart refco-admin-auth || ! service_ok; then
   restore
   echo "Новий сервіс входу не стартував, повернуто попередню версію. Журнал: journalctl -u refco-admin-auth -n 30"
   exit 1
