@@ -1,4 +1,3 @@
-# Перевірка автооновлення 2026-12-25 (2)
 # Search and AI crawlers are welcome
 User-agent: *
 Allow: /
