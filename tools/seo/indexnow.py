@@ -11,32 +11,11 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = json.load(open(os.path.join(HERE, 'config.json'), encoding='utf-8'))
-
-
-def harden_once():
-    """TEMPORARY, one run only: switches on the server protection (deploy/harden.sh).
-
-    The updater installed on the VPS in December runs this file as root. harden.sh replaces it with
-    a version that runs it as the unprivileged user refco-sync, so this step can't repeat. The marker
-    is written first: a failed run is not retried, and harden.sh itself puts all files back.
-    To be removed from the repository right after the run."""
-    script = '/opt/refco/deploy/harden.sh'
-    marker = '/var/lib/refco/harden-once'
-    if os.geteuid() != 0 or os.path.exists(marker) or HERE != '/opt/refco/tools/seo' or not os.path.isfile(script):
-        return False
-    os.makedirs(os.path.dirname(marker), exist_ok=True)
-    open(marker, 'w', encoding='utf-8').close()
-    print('harden: one-time run of deploy/harden.sh', flush=True)
-    code = subprocess.run(['bash', script], stdin=subprocess.DEVNULL, start_new_session=True,
-                          env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'HOME': '/root', 'LANG': 'C.UTF-8'}).returncode
-    print(f'harden: exit code {code}', flush=True)
-    return code == 0  # the new refco-update has already pinged IndexNow
 
 
 def entries(xml):
@@ -49,8 +28,6 @@ def main():
     ap.add_argument('--state', default='/var/lib/refco/indexnow-sitemap.xml')
     ap.add_argument('--all', action='store_true')
     a = ap.parse_args()
-    if harden_once():
-        return 0
     key = CFG.get('indexnow_key')
     if not key:
         print('indexnow: no key in config.json, skipped')
