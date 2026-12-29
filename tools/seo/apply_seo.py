@@ -151,6 +151,8 @@ def ld(obj):
 
 
 ORG_ID = BASE + '#organization'
+# hand-written category titles (synonyms buyers search for) and guides, see postprocess/apply_categories.py
+CATEGORY_TEXTS = json.load(open(os.path.join(os.path.dirname(__file__), 'category_texts.json'), encoding='utf-8'))
 GENERIC_CATS = set()  # category names used by 2+ categories, filled in main()
 
 
@@ -379,8 +381,10 @@ def process(rel, generic_descs, data):
             names = [i['name'] for i in bcx['itemListElement']] if bcx else []
             if len(names) >= 4 and cat in GENERIC_CATS:
                 cat = f'{cat}: {names[-2]}'
-            page_title = f'{cat}: купити в Україні' + SUFFIX
-            if len(page_title) > TITLE_MAX:
+            cid = re.search(r'~(c\d+)\.html$', rel)
+            custom = CATEGORY_TEXTS.get(cid.group(1), {}).get('title') if cid else None
+            page_title = custom or f'{cat}: купити в Україні' + SUFFIX
+            if not custom and len(page_title) > TITLE_MAX:
                 page_title = cat + SUFFIX
             og_title = f'{cat} REFCO'
             lead = old_desc.split(' Офіційний дистриб')[0] if old_desc and old_desc not in generic_descs else ''

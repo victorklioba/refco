@@ -22,12 +22,14 @@ What it does for every *.html page:
   8. Headings: one visible <h1> on news.html and on the three promo pages (they had none),
      and no empty <h1></h1> on the VAMP page. Looks stay the same (class ua-h1-plain in ua-shop.css).
   9. Runs apply_shop.py: order buttons, search, product descriptions, documents, related products.
+ 10. Runs apply_categories.py: buyer guides on category pages.
 """
 import json
 import os
 import re
 import subprocess
 
+import apply_categories
 import apply_shop
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -141,6 +143,7 @@ def main():
     changed = sum(process(f) for f in files)
     print(f'pages: {len(files)}, changed: {changed}')
     apply_shop.apply(files)
+    apply_categories.apply(files)
 
 
 if __name__ == '__main__':
